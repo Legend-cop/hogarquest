@@ -1,0 +1,224 @@
+const crypto = require('node:crypto');
+const {
+  claimInvitation,
+  createInvitation,
+  generateFamilyCode,
+  generateInvitationCode,
+  hashInvitationCode,
+  normalizeCode,
+} = require('./family_auth');
+
+const EMPTY_DATABASE = {
+  usuarios: [],
+  tareas: [],
+  asignaciones: [],
+  recompensas: [],
+  canjes: [],
+  insignias: [],
+  castigos: [],
+  retos: [],
+  catalogos: [],
+  meta: [],
+};
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function householdCodeFrom(database) {
+  const entry = (database.meta || []).find((item) => item.k === 'household_code');
+  return normalizeCode(entry && entry.code);
+}
+
+function migrateLegacyDatabase(database, now = Date.now()) {
+  const data = Object.assign(clone(EMPTY_DATABASE), clone(database || {}));
+  const id = crypto.randomUUID();
+  const code = householdCodeFrom(data) || generateFamilyCode();
+  const existing = (data.meta || []).find((item) => item.k === 'household_code');
+  if (existing) existing.code = code;
+  else data.meta.push({ k: 'household_code', code, updated_at: now });
+  return {
+    id,
+    code,
+    name: 'Hogar actual',
+    isLegacy: true,
+    createdAt: now,
+    data,
+    members: (data.usuarios || [])
+      .filter((user) => user && user.id != null)
+      .map((user) => ({
+        uid: user.auth_uid || null,
+        uids: user.auth_uid ? [user.auth_uid] : [],
+        userId: user.id,
+        role: user.rol === 'admin' ? 'admin' : 'integrante',
+        status: user.activo === 0 ? 'inactive' : 'approved',
+      })),
+    invitations: [],
+  };
+}
+
+class FamilyStore {
+  constructor(families = []) {
+    this.families = new Map(families.map((family) => [family.id, family]));
+  }
+
+  list() {
+    return Array.from(this.families.values());
+  }
+
+  getById(id) {
+    return this.families.get(String(id)) || null;
+  }
+
+  getByCode(code) {
+    const normalized = normalizeCode(code);
+    if (!normalized) return null;
+    return this.list().find((family) => family.code === normalized) || null;
+  }
+
+  getByUid(uid) {
+    for (const family of this.families.values()) {
+      const member = family.members.find(
+        (entry) => entry.uid === uid || (entry.uids || []).includes(uid),
+      );
+      if (member) return { family, member };
+    }
+    return null;
+  }
+
+  getMember(familyId, userId) {
+    const family = this.getById(familyId);
+    if (!family) return null;
+    return family.members.find((entry) => entry.userId === userId) || null;
+  }
+
+  bindIdentity(familyId, userId, uid) {
+    const family = this.getById(familyId);
+    if (!family) throw new Error('No existe la familia.');
+    const alreadyBound = this.getByUid(uid);
+    if (alreadyBound && (alreadyBound.family.id !== family.id ||
+        alreadyBound.member.userId !== userId)) {
+      throw new Error('La cuenta de Google ya pertenece a otro integrante.');
+    }
+    const member = this.getMember(familyId, userId);
+    if (!member) throw new Error('No existe el integrante.');
+    member.uids ||= member.uid ? [member.uid] : [];
+    if (!member.uids.includes(uid)) member.uids.push(uid);
+    member.uid ||= uid;
+    return member;
+  }
+
+  createFamily({ name, uid, adminUser, now = Date.now() }) {
+    if (!uid || !adminUser) throw new TypeError('Se requiere una cuenta adulta.');
+    if (this.getByUid(uid)) throw new Error('La cuenta ya pertenece a una familia.');
+    let code;
+    do {
+      code = generateFamilyCode();
+    } while (this.getByCode(code));
+    const data = Object.assign(clone(EMPTY_DATABASE), {
+      usuarios: [{ ...adminUser, id: 1, rol: 'admin', activo: 1 }],
+      meta: [{ k: 'household_code', code, updated_at: now }],
+    });
+    const family = {
+      id: crypto.randomUUID(),
+      code,
+      name: String(name || '').trim() || 'Mi familia',
+      isLegacy: false,
+      createdAt: now,
+      data,
+      members: [{ uid, uids: [uid], userId: 1, role: 'admin', status: 'approved' }],
+      invitations: [],
+    };
+    this.families.set(family.id, family);
+    return family;
+  }
+
+  createInvitation({ familyId, createdBy, now = Date.now(), lifetimeMs }) {
+    const family = this.getById(familyId);
+    const member = this.getMember(familyId, createdBy);
+    if (!family || !member || member.role !== 'admin' || member.status !== 'approved') {
+      throw new Error('Solo un administrador aprobado puede invitar integrantes.');
+    }
+    if (!Number.isFinite(lifetimeMs) || lifetimeMs <= 0) {
+      throw new RangeError('La invitación requiere una duración válida.');
+    }
+    const code = generateInvitationCode();
+    family.invitations.push(
+      createInvitation({
+        code,
+        familyId,
+        createdBy,
+        createdAt: now,
+        expiresAt: now + lifetimeMs,
+      }),
+    );
+    return code;
+  }
+
+  claimInvitation({ code, uid, user, now = Date.now() }) {
+    if (!user) throw new TypeError('Se requiere una cuenta de integrante.');
+    if (uid && this.getByUid(uid)) {
+      throw new Error('La cuenta ya está vinculada a un hogar.');
+    }
+    const username = String(user.nombre || '').trim().toLowerCase();
+    if (username.length < 2) throw new Error('El nombre de usuario es demasiado corto.');
+    const codeHash = hashInvitationCode(code);
+    for (const family of this.families.values()) {
+      const invitation = family.invitations.find((entry) => entry.codeHash === codeHash);
+      if (!invitation) continue;
+      const claim = claimInvitation(invitation, code, now);
+      if (!claim.ok) throw new Error('La invitación no es válida o ya expiró.');
+      if (
+        family.data.usuarios.some(
+          (entry) => String(entry.nombre || '').trim().toLowerCase() === username,
+        )
+      ) {
+        throw new Error('Ese nombre de usuario ya existe en la familia.');
+      }
+      Object.assign(invitation, claim.invitation);
+      const userId = Math.max(0, ...family.data.usuarios.map((entry) => Number(entry.id) || 0)) + 1;
+      family.data.usuarios.push({
+        ...user,
+        id: userId,
+        rol: 'integrante',
+        activo: 0,
+        approval_status: 'pending',
+      });
+      family.members.push({
+        uid: uid || null,
+        uids: uid ? [uid] : [],
+        userId,
+        role: 'integrante',
+        status: 'pending',
+      });
+      return { family, userId };
+    }
+    throw new Error('La invitación no es válida o ya expiró.');
+  }
+
+  approveMember({ familyId, adminUserId, memberUserId }) {
+    const family = this.getById(familyId);
+    const adminMember = this.getMember(familyId, adminUserId);
+    const pending = this.getMember(familyId, memberUserId);
+    if (!family || !adminMember || adminMember.role !== 'admin' ||
+        adminMember.status !== 'approved') {
+      throw new Error('Solo un administrador aprobado puede autorizar integrantes.');
+    }
+    if (!pending || pending.status !== 'pending' || pending.role !== 'integrante') {
+      throw new Error('No hay una solicitud pendiente para ese integrante.');
+    }
+    pending.status = 'approved';
+    const user = family.data.usuarios.find((entry) => entry.id === memberUserId);
+    if (!user) throw new Error('No se encontró la cuenta pendiente.');
+    user.activo = 1;
+    user.approval_status = 'approved';
+    user.updated_at = Date.now();
+    return user;
+  }
+}
+
+module.exports = {
+  EMPTY_DATABASE,
+  FamilyStore,
+  migrateLegacyDatabase,
+};

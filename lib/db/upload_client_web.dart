@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:html' as html;
 
+import 'auth_session.dart';
 import 'server_config.dart';
 
 /// Sube una imagen de perfil al servidor (Web).
@@ -15,13 +16,15 @@ class UploadClient {
     String mime = 'image/jpeg',
   }) async {
     try {
+      final token = await AuthSession.readToken();
+      if (token == null) return null;
       final req = await html.HttpRequest.request(
-        '/api/upload',
+        '${ServerConfig.baseUrl}/api/upload',
         method: 'POST',
         sendData: bytes,
         requestHeaders: {
           'Content-Type': mime,
-          'X-Write-Token': ServerConfig.writeToken,
+          'Authorization': 'Bearer $token',
         },
       );
       final decoded = jsonDecode(req.responseText!);

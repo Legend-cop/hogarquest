@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database_helper.dart';
+import '../db/auth_session.dart';
 import '../db/photo_store.dart';
 import '../sync/local_sync.dart';
 import '../db/server_config.dart';
@@ -40,6 +41,8 @@ class AppProvider extends ChangeNotifier {
   bool _sinConexion = false;
   bool _adminDesbloqueado = false;
   bool _ninoDesbloqueado = false;
+  bool _aprobacionPendiente = false;
+  Timer? _approvalPoll;
 
   User? get usuarioActual => _usuarioActual;
   bool get cargando => _cargando;
@@ -48,6 +51,8 @@ class AppProvider extends ChangeNotifier {
   bool get adminDesbloqueado => _adminDesbloqueado;
   bool get ninoDesbloqueado => _ninoDesbloqueado;
   bool get sinConexion => _sinConexion;
+  bool get aprobacionPendiente => _aprobacionPendiente;
+  Future<String?> get familyCode => _db.familyCode;
   List<User> get listaUsuarios => _usuarios;
   List<User> _usuarios = [];
 
@@ -121,10 +126,32 @@ class AppProvider extends ChangeNotifier {
   Future<void> _restaurarSesion() async {
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getInt(_claveSesion);
-    if (id == null) return;
-    final user = await _db.getUserById(id);
+    final token = await AuthSession.readToken();
+    if (token == null) {
+      await prefs.remove(_claveSesion);
+      return;
+    }
+    final status = await _db.checkAuthStatus();
+    if (status != null && status['ok'] != true) {
+      await prefs.remove(_claveSesion);
+      await _db.clearAuthSession();
+      return;
+    }
+    if (status?['status'] == 'pending') {
+      _aprobacionPendiente = true;
+      _iniciarPollAprobacion();
+      return;
+    }
+    final userId = status?['user'] is Map
+        ? (status!['user'] as Map)['id'] as int?
+        : id;
+    if (userId == null) return;
+    final user = await _db.getUserById(userId);
     if (user != null) {
       _usuarioActual = user;
+      _aprobacionPendiente = false;
+      _approvalPoll?.cancel();
+      _approvalPoll = null;
       _ninoDesbloqueado = false;
       // Carga la preferencia biométrica del usuario restaurado.
       unawaited(BiometriaService.cargarPara(user.id!));
@@ -254,14 +281,18 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> login(String nombre, String password) async {
+  Future<bool> login(
+    String nombre,
+    String password, {
+    String familyCode = '',
+  }) async {
     _error = null;
     if (_estaBloqueado) {
       _error = 'Demasiados intentos. Espera ${_minutosRestantes()} min.';
       notifyListeners();
       return false;
     }
-    final user = await _db.login(nombre, password);
+    final user = await _db.login(nombre, password, familyCode: familyCode);
     if (user == null) {
       _intentosFallidos++;
       if (_intentosFallidos >= _maxIntentos) {
@@ -273,9 +304,15 @@ class AppProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    await _activarSesionUsuario(user);
+    return true;
+  }
+
+  Future<void> _activarSesionUsuario(User user) async {
     _intentosFallidos = 0;
     _bloqueadoHasta = null;
     _usuarioActual = user;
+    _aprobacionPendiente = false;
     _adminDesbloqueado = false;
     // Login explícito con contraseña: ya se autenticó, no se pide huella.
     _ninoDesbloqueado = true;
@@ -285,7 +322,91 @@ class AppProvider extends ChangeNotifier {
     await prefs.setInt(_claveSesion, user.id!);
     notifyListeners();
     unawaited(_posLogin(user.id!));
+  }
+
+  Future<Map<String, dynamic>?> loginWithGoogle(String idToken) async {
+    final response = await _db.loginWithGoogle(idToken);
+    if (response?['ok'] == true && response?['user'] is Map) {
+      final userMap = Map<String, Object?>.from(response!['user'] as Map);
+      final user = User.fromMap(userMap);
+      await _activarSesionUsuario(user);
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>?> createFamilyWithGoogle({
+    required String idToken,
+    required String userName,
+    required String familyName,
+  }) async {
+    final response = await _db.createFamilyWithGoogle(
+      idToken: idToken,
+      userName: userName,
+      familyName: familyName,
+    );
+    if (response?['ok'] == true && response?['user'] is Map) {
+      final user = User.fromMap(
+        Map<String, Object?>.from(response!['user'] as Map),
+      );
+      await _activarSesionUsuario(user);
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>?> joinFamily({
+    required String invitationCode,
+    required String userName,
+    String? pin,
+    String? idToken,
+  }) async {
+    final response = await _db.joinFamily(
+      invitationCode: invitationCode,
+      userName: userName,
+      pin: pin,
+      idToken: idToken,
+    );
+    if (response?['ok'] == true && response?['user'] is Map) {
+      _aprobacionPendiente = true;
+      _iniciarPollAprobacion();
+      final userId = (response!['user'] as Map)['id'];
+      if (userId is int) unawaited(PushService.instance.registrarPara(userId));
+      notifyListeners();
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>?> createFamilyInvitation() =>
+      _db.createFamilyInvitation();
+
+  Future<Map<String, dynamic>?> approveFamilyMember(int userId) async {
+    final result = await _db.approveFamilyMember(userId);
+    if (result?['ok'] == true) {
+      await listarUsuarios();
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> linkGoogleToCurrentAccount(String idToken) =>
+      _db.linkGoogleToCurrentAccount(idToken);
+
+  Future<bool> refreshPendingApproval() async {
+    final status = await _db.checkAuthStatus();
+    if (status?['ok'] != true || status?['status'] != 'approved') return false;
+    await _db.refreshFromServer();
+    final userMap = status?['user'];
+    if (userMap is! Map) return false;
+    await _activarSesionUsuario(
+      User.fromMap(Map<String, Object?>.from(userMap)),
+    );
     return true;
+  }
+
+  void _iniciarPollAprobacion() {
+    _approvalPoll?.cancel();
+    _approvalPoll = Timer.periodic(const Duration(seconds: 20), (_) {
+      unawaited(refreshPendingApproval());
+    });
   }
 
   /// Tareas posteriores al login (permiso, push y recordatorio). Corren en
@@ -329,9 +450,16 @@ class AppProvider extends ChangeNotifier {
     _error = null;
     _adminDesbloqueado = false;
     _ninoDesbloqueado = false;
+    _aprobacionPendiente = false;
+    _approvalPoll?.cancel();
+    _approvalPoll = null;
     notifyListeners();
-    unawaited(_limpiarSesion());
-    unawaited(_cleanupLogout());
+    unawaited(_finalizarLogout());
+  }
+
+  Future<void> _finalizarLogout() async {
+    await _cleanupLogout();
+    await _limpiarSesion();
   }
 
   /// Limpieza tras salir: cancela push/recordatorios sin bloquear la UI.
@@ -347,6 +475,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> _limpiarSesion() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_claveSesion);
+    await _db.clearAuthSession();
   }
 
   Future<List<User>> listarUsuarios() async {
@@ -357,6 +486,8 @@ class AppProvider extends ChangeNotifier {
     _usuarios = usuarios;
     return usuarios;
   }
+
+  Future<List<User>> listarIntegrantesPendientes() => _db.getPendingMembers();
 
   /// Integrantes de la familia (sin el admin, salvo `incluirAdmin`: solo
   /// donde él gestiona sus propias tareas; retos/ranking siguen viendo
@@ -478,6 +609,7 @@ class AppProvider extends ChangeNotifier {
     _adminDesbloqueado = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_claveSesion);
+    await _db.clearAuthSession();
     notifyListeners();
   }
 

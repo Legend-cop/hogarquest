@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:html' as html;
 
+import 'auth_session.dart';
 import 'server_config.dart';
 
 /// Cliente de sincronización para Web: habla con el servidor Node que
@@ -14,12 +15,14 @@ class SyncClient {
 
   Future<Map<String, dynamic>?> fetchDb() async {
     try {
+      final headers = await _authHeaders();
       final req = await html.HttpRequest.request(
-        '$_base/db-public',
+        '$_base/db',
         method: 'GET',
+        requestHeaders: headers,
       );
       final decoded = jsonDecode(req.responseText!);
-      if (decoded is Map) {
+      if (decoded is Map && decoded['usuarios'] is List) {
         return Map<String, dynamic>.from(decoded);
       }
     } catch (_) {}
@@ -29,20 +32,134 @@ class SyncClient {
   Future<Map<String, dynamic>?> loginServerSide(
     String usuario,
     String password,
+    String familyCode,
   ) async {
     try {
       final req = await html.HttpRequest.request(
         '$_base/login',
         method: 'POST',
-        sendData: jsonEncode({'usuario': usuario, 'password': password}),
+        sendData: jsonEncode({
+          'usuario': usuario,
+          'password': password,
+          'familyCode': familyCode,
+        }),
         requestHeaders: {'Content-Type': 'application/json'},
       );
       final decoded = jsonDecode(req.responseText!);
       if (decoded is Map && decoded['ok'] == true && decoded['user'] is Map) {
-        return Map<String, dynamic>.from(decoded['user']);
+        final result = Map<String, dynamic>.from(decoded);
+        await _saveSession(result);
+        return result;
+      }
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> googleLogin(String idToken) =>
+      _postAuth('/auth/google/login', {'idToken': idToken});
+
+  Future<Map<String, dynamic>?> createFamily({
+    required String idToken,
+    required String userName,
+    required String familyName,
+  }) => _postAuth('/auth/google/family', {
+    'idToken': idToken,
+    'userName': userName,
+    'familyName': familyName,
+  });
+
+  Future<Map<String, dynamic>?> joinFamily({
+    required String invitationCode,
+    required String userName,
+    String? pin,
+    String? idToken,
+  }) => _postAuth('/auth/join', {
+    'invitationCode': invitationCode,
+    'userName': userName,
+    'pin': pin,
+    'idToken': idToken,
+  });
+
+  Future<Map<String, dynamic>?> _postAuth(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final req = await html.HttpRequest.request(
+        '$_base$path',
+        method: 'POST',
+        sendData: jsonEncode(payload),
+        requestHeaders: {'Content-Type': 'application/json'},
+      );
+      final decoded = jsonDecode(req.responseText!);
+      if (decoded is Map) {
+        final result = Map<String, dynamic>.from(decoded);
+        if (result['ok'] == true) await _saveSession(result);
+        return result;
       }
     } catch (_) {}
     return null;
+  }
+
+  Future<void> _saveSession(Map<String, dynamic> result) async {
+    final token = result['sessionToken'];
+    final familyCode = result['familyCode'];
+    if (token is String && familyCode is String) {
+      await AuthSession.save(token: token, familyCode: familyCode);
+    }
+  }
+
+  Future<Map<String, dynamic>?> createInvitation() =>
+      _postAuthenticated('/auth/invitations', const {});
+
+  Future<Map<String, dynamic>?> approveMember(int memberUserId) =>
+      _postAuthenticated('/auth/approve', {'memberUserId': memberUserId});
+
+  Future<Map<String, dynamic>?> linkGoogle(String idToken) =>
+      _postAuthenticated('/auth/link-google', {'idToken': idToken});
+
+  Future<Map<String, dynamic>?> authStatus() =>
+      _getAuthenticated('/auth/status');
+
+  Future<Map<String, dynamic>?> _postAuthenticated(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      final req = await html.HttpRequest.request(
+        '$_base$path',
+        method: 'POST',
+        sendData: jsonEncode(payload),
+        requestHeaders: {
+          'Content-Type': 'application/json',
+          ...await _authHeaders(),
+        },
+      );
+      final decoded = jsonDecode(req.responseText!);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _getAuthenticated(String path) async {
+    try {
+      final req = await html.HttpRequest.request(
+        '$_base$path',
+        method: 'GET',
+        requestHeaders: await _authHeaders(),
+      );
+      final decoded = jsonDecode(req.responseText!);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, String>> _authHeaders() async {
+    final token = await AuthSession.readToken();
+    return token == null ? {} : {'Authorization': 'Bearer $token'};
   }
 
   Future<void> pushDb(Map<String, dynamic> db) async {
@@ -53,7 +170,7 @@ class SyncClient {
         sendData: jsonEncode(db),
         requestHeaders: {
           'Content-Type': 'application/json',
-          'X-Write-Token': ServerConfig.writeToken,
+          ...await _authHeaders(),
         },
       );
     } catch (_) {}
@@ -97,15 +214,37 @@ class SyncClient {
         sendData: jsonEncode(body),
         requestHeaders: {
           'Content-Type': 'application/json',
-          'X-Write-Token': ServerConfig.writeToken,
+          ...await _authHeaders(),
         },
       );
     } catch (_) {}
   }
 
   void listen(void Function() onRemote, {void Function()? onReconnect}) {
-    final es = html.EventSource('$_base/events');
-    es.onOpen.listen((_) => onReconnect?.call());
-    es.onMessage.listen((_) => onRemote());
+    _connectEvents(onRemote, onReconnect);
+  }
+
+  Future<void> _connectEvents(
+    void Function() onRemote,
+    void Function()? onReconnect,
+  ) async {
+    try {
+      final req = await html.HttpRequest.request(
+        '$_base/events/ticket',
+        method: 'POST',
+        sendData: '{}',
+        requestHeaders: {
+          'Content-Type': 'application/json',
+          ...await _authHeaders(),
+        },
+      );
+      final decoded = jsonDecode(req.responseText!);
+      if (decoded is! Map || decoded['ticket'] is! String) return;
+      final es = html.EventSource(
+        '$_base/events?ticket=${Uri.encodeQueryComponent(decoded['ticket'] as String)}',
+      );
+      es.onOpen.listen((_) => onReconnect?.call());
+      es.onMessage.listen((_) => onRemote());
+    } catch (_) {}
   }
 }

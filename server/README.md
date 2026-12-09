@@ -29,7 +29,8 @@ Con esto la app del celular y la web funcionan en cualquier parte, **sin que la 
 
 ## Configurar la app para apuntar a la nube
 
-En `lib/db/server_config.dart` cambia `baseUrl` por la URL de tu servicio en la nube:
+Configura `API_BASE_URL` al compilar con la URL del servicio. No agregues claves
+privadas ni tokens compartidos a Flutter.
 
 ```dart
 static const String baseUrl = 'https://hogarquest-server.onrender.com';
@@ -60,7 +61,33 @@ Recompila la app: `flutter build apk` (celular) y `flutter build web`.
 
 La primera vez sube los datos actuales; de ahí en adelante espeja todo a la nube.
 
-- El token de escritura vive en `server/config.js` y debe coincidir con `ServerConfig.writeToken`.
+## Autenticación familiar
+
+Antes de arrancar la nueva versión del servidor, configura estas variables en
+el entorno del servicio:
+
+- `SESSION_SECRET`: secreto aleatorio de al menos 32 caracteres. Puedes
+  generarlo localmente con `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+- `FIREBASE_CREDENTIALS_B64`: credencial JSON de Firebase Admin codificada en
+  Base64, necesaria para verificar los tokens de Google y enviar notificaciones.
+  Guárdala solo en el gestor de secretos del proveedor, nunca en el repositorio.
+- `MONGODB_URI`: recomendado para conservar los hogares y sus invitaciones entre
+  redespliegues.
+
+En Firebase Console habilita **Authentication → Google**. Asegúrate de que las
+opciones de Firebase de Android/Web y sus clientes OAuth correspondan a los
+paquetes y dominios donde se publica la app. Google Sign-In está disponible en
+Android y Web; en Windows se mantiene el acceso por código de familia y PIN.
+
+El primer arranque migra la base existente como el hogar inicial y conserva su
+código de hogar; en almacenamiento local crea una copia `.pre-family-migration.bak`.
+Los demás miembros se incorporan con una invitación de un solo uso y esperan la
+aprobación del administrador. Las sesiones del servidor se firman con
+`SESSION_SECRET`.
+
+El token de escritura antiguo ya no se usa. Si se publicó previamente, rótalo y
+no lo vuelvas a incluir en builds de la app.
+
 - Sin `MONGODB_URI`, el servidor sigue funcionando con `hogarquest_data.json` local (como antes).
 
 ## Datos iniciales

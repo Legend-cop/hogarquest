@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../widgets/hq_design.dart';
 
@@ -8,9 +9,7 @@ import '../models/user.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/duo_widgets.dart';
-import '../widgets/empty_state.dart';
 import '../widgets/color_avatar_picker.dart';
-import '../widgets/mascots.dart';
 import '../widgets/user_avatar.dart';
 import 'detalle_integrante_screen.dart';
 
@@ -24,6 +23,8 @@ class IntegrantesScreen extends StatefulWidget {
 class _IntegrantesScreenState extends State<IntegrantesScreen> {
   bool _cargando = true;
   List<User> _integrantes = [];
+  List<User> _pendientes = [];
+  String? _familyCode;
   late AppProvider _provider;
 
   @override
@@ -44,22 +45,38 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
   Future<void> _refrescar() async {
     if (_cargando) return;
     final lista = await _provider.listarUsuarios();
+    final pendientes = await _provider.listarIntegrantesPendientes();
     if (!mounted) return;
-    if (_mismaLista(lista)) return;
+    if (_mismaLista(lista, pendientes)) return;
     setState(() {
-      _integrantes = lista;
+      _integrantes = lista
+          .where((user) => !pendientes.any((pending) => pending.id == user.id))
+          .toList();
+      _pendientes = pendientes;
     });
   }
 
-  bool _mismaLista(List<User> lista) {
-    if (lista.length != _integrantes.length) return false;
-    for (var i = 0; i < lista.length; i++) {
-      if (lista[i].id != _integrantes[i].id ||
-          lista[i].nombre != _integrantes[i].nombre ||
-          lista[i].puntos != _integrantes[i].puntos ||
-          lista[i].nivel != _integrantes[i].nivel ||
-          lista[i].activo != _integrantes[i].activo ||
-          lista[i].foto != _integrantes[i].foto) {
+  bool _mismaLista(List<User> lista, List<User> pendientes) {
+    final activos = lista
+        .where((user) => !pendientes.any((pending) => pending.id == user.id))
+        .toList();
+    if (activos.length != _integrantes.length ||
+        pendientes.length != _pendientes.length) {
+      return false;
+    }
+    for (var i = 0; i < activos.length; i++) {
+      if (activos[i].id != _integrantes[i].id ||
+          activos[i].nombre != _integrantes[i].nombre ||
+          activos[i].puntos != _integrantes[i].puntos ||
+          activos[i].nivel != _integrantes[i].nivel ||
+          activos[i].activo != _integrantes[i].activo ||
+          activos[i].foto != _integrantes[i].foto) {
+        return false;
+      }
+    }
+    for (var i = 0; i < pendientes.length; i++) {
+      if (pendientes[i].id != _pendientes[i].id ||
+          pendientes[i].nombre != _pendientes[i].nombre) {
         return false;
       }
     }
@@ -69,11 +86,86 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
   Future<void> _cargar() async {
     setState(() => _cargando = true);
     final lista = await _provider.listarUsuarios();
+    final pendientes = await _provider.listarIntegrantesPendientes();
+    final familyCode = await _provider.familyCode;
     if (mounted) {
       setState(() {
-        _integrantes = lista;
+        _familyCode = familyCode;
+        _pendientes = pendientes;
+        _integrantes = lista
+            .where(
+              (user) => !pendientes.any((pending) => pending.id == user.id),
+            )
+            .toList();
         _cargando = false;
       });
+    }
+  }
+
+  Future<void> _copiarCodigoFamilia() async {
+    final code = _familyCode;
+    if (code == null) return;
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Código de familia copiado.')));
+  }
+
+  Future<void> _crearInvitacion() async {
+    final result = await context.read<AppProvider>().createFamilyInvitation();
+    if (!mounted) return;
+    final code = result?['invitationCode'] as String?;
+    if (result?['ok'] != true || code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result?['error'] as String? ?? 'No se pudo crear la invitación.',
+          ),
+        ),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Invitación de un solo uso'),
+        content: SelectableText(
+          '$code\n\nCaduca en 7 días. La cuenta quedará pendiente hasta que la apruebes.',
+          style: const TextStyle(fontWeight: FontWeight.w700, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('Copiar código'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Listo'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _aprobar(User user) async {
+    final result = await context.read<AppProvider>().approveFamilyMember(
+      user.id!,
+    );
+    if (!mounted) return;
+    if (result?['ok'] == true) {
+      await _cargar();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result?['error'] as String? ?? 'No se pudo aprobar la cuenta.',
+          ),
+        ),
+      );
     }
   }
 
@@ -299,23 +391,72 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
       appBar: AppBar(title: const Text('Gestionar integrantes')),
       body: Column(
         children: [
+          if (_familyCode != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Card(
+                child: ListTile(
+                  leading: const Icon(Icons.home_work_outlined),
+                  title: const Text('Código de familia'),
+                  subtitle: SelectableText(
+                    _familyCode!,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Copiar código',
+                    onPressed: _copiarCodigoFamilia,
+                    icon: const Icon(Icons.copy_rounded),
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: _cargando
                 ? const Center(child: CircularProgressIndicator())
-                : _integrantes.isEmpty
-                ? const EmptyState(
-                    mascota: MascotType.peludito,
-                    icon: Icons.group_add,
-                    message: 'Aún no hay integrantes',
-                    hint: 'Toca "Nuevo integrante" para agregar el primero.',
-                  )
                 : RefreshIndicator(
                     onRefresh: _cargar,
                     child: ListView.builder(
                       padding: const EdgeInsets.all(12),
-                      itemCount: _integrantes.length,
+                      itemCount: 1 + _pendientes.length + _integrantes.length,
                       itemBuilder: (context, i) {
-                        final u = _integrantes[i];
+                        if (i == 0) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: OutlinedButton.icon(
+                              onPressed: _crearInvitacion,
+                              icon: const Icon(Icons.link_rounded),
+                              label: const Text('Crear invitación para unirse'),
+                            ),
+                          );
+                        }
+                        if (i <= _pendientes.length) {
+                          final pendiente = _pendientes[i - 1];
+                          return DuoCard(
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.hourglass_top_rounded),
+                              ),
+                              title: Text(
+                                pendiente.nombre,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              subtitle: const Text(
+                                'Esperando aprobación adulta',
+                              ),
+                              trailing: FilledButton(
+                                onPressed: () => _aprobar(pendiente),
+                                child: const Text('Aprobar'),
+                              ),
+                            ),
+                          );
+                        }
+                        final u = _integrantes[i - 1 - _pendientes.length];
                         return DuoCard(
                           padding: EdgeInsets.zero,
                           child: Opacity(
@@ -347,8 +488,9 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: textoSuaveTema(context)
-                                            .withValues(alpha: 0.2),
+                                        color: textoSuaveTema(
+                                          context,
+                                        ).withValues(alpha: 0.2),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(

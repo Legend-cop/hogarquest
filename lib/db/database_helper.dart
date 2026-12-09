@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_session.dart';
 import '../models/assignment.dart';
 import '../models/badge.dart';
 import '../models/castigo.dart';
@@ -46,6 +47,8 @@ class DatabaseHelper {
   /// Verdadero cuando el servidor no responde y se están usando datos locales.
   bool _sinConexion = false;
   bool get sinConexion => _sinConexion;
+
+  Future<String?> get familyCode => AuthSession.readFamilyCode();
 
   /// Reintenta la sincronización cada cierto tiempo mientras se está sin
   /// conexión, para recuperar automáticamente cuando el servidor vuelve o el
@@ -175,6 +178,18 @@ class DatabaseHelper {
       }
       _sinConexion = false;
       _detenerReintentoConexion();
+      final sessionFamilyCode = await AuthSession.readFamilyCode();
+      final remoteFamilyCode = _codigoFamilia(data);
+      final localFamilyCode = _codigoFamilia(_exportar());
+      if (sessionFamilyCode != null &&
+          remoteFamilyCode != null &&
+          remoteFamilyCode == sessionFamilyCode &&
+          localFamilyCode != remoteFamilyCode) {
+        _aplicar(data);
+        _cargado = true;
+        await _guardarCache();
+        return;
+      }
       // Se fusiona registro por registro (el más reciente gana) en vez de
       // reemplazar todo: así un cambio local que aún no se ha subido no se
       // pierde al llegar datos remotos de otro dispositivo.
@@ -188,6 +203,18 @@ class DatabaseHelper {
     } finally {
       _cargandoDesdeServidor = false;
     }
+  }
+
+  String? _codigoFamilia(Map data) {
+    final meta = data['meta'];
+    if (meta is! List) return null;
+    for (final item in meta) {
+      if (item is Map && item['k'] == 'household_code') {
+        final code = item['code'];
+        if (code is String && code.isNotEmpty) return code;
+      }
+    }
+    return null;
   }
 
   void _iniciarReintentoConexion() {
@@ -1695,6 +1722,14 @@ class DatabaseHelper {
     return box.items.map(_mapToUser).toList();
   }
 
+  Future<List<User>> getPendingMembers() async {
+    final box = _box(_boxUsuarios);
+    return box.items
+        .where((entry) => entry['approval_status'] == 'pending')
+        .map(_mapToUser)
+        .toList();
+  }
+
   Future<List<User>> getIntegrantes({
     bool soloActivos = true,
     bool incluirAdmin = false,
@@ -1720,17 +1755,27 @@ class DatabaseHelper {
     return null;
   }
 
-  Future<User?> login(String nombre, String password) async {
-    // Auth server-side: la web ya no descarga las contraseñas. Si ya se
-    // detectó que no hay conexión, se valida en local al instante.
-    if (!_sinConexion) {
-      try {
-        final remote = await _client.loginServerSide(nombre, password);
-        if (remote != null) return _mapToUser(remote);
-      } catch (_) {}
+  Future<User?> login(
+    String nombre,
+    String password, {
+    String familyCode = '',
+  }) async {
+    try {
+      final code = familyCode.trim().isNotEmpty
+          ? familyCode.trim()
+          : ((await AuthSession.readFamilyCode()) ?? '');
+      final response = await _client.loginServerSide(nombre, password, code);
+      if (response != null) {
+        if (response['ok'] != true || response['user'] is! Map) return null;
+        await _cargarDesdeServidor();
+        final remoteUser = Map<String, dynamic>.from(response['user'] as Map);
+        return await getUserById(remoteUser['id'] as int) ??
+            _mapToUser(remoteUser);
+      }
+    } catch (_) {
+      // Sin servidor, se permite el acceso local con la copia del dispositivo.
     }
 
-    // Fallback local (solo si el servidor no está disponible).
     final box = _box(_boxUsuarios);
     for (var i = 0; i < box.items.length; i++) {
       final m = box.items[i];
@@ -1759,6 +1804,69 @@ class DatabaseHelper {
     }
     return null;
   }
+
+  Future<Map<String, dynamic>?> loginWithGoogle(String idToken) async {
+    final result = await _client.googleLogin(idToken);
+    if (result == null || result['ok'] != true || result['user'] is! Map) {
+      return result;
+    }
+    await _cargarDesdeServidor();
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> createFamilyWithGoogle({
+    required String idToken,
+    required String userName,
+    required String familyName,
+  }) async {
+    final result = await _client.createFamily(
+      idToken: idToken,
+      userName: userName,
+      familyName: familyName,
+    );
+    if (result != null && result['ok'] == true) {
+      await _cargarDesdeServidor();
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> joinFamily({
+    required String invitationCode,
+    required String userName,
+    String? pin,
+    String? idToken,
+  }) async {
+    final result = await _client.joinFamily(
+      invitationCode: invitationCode,
+      userName: userName,
+      pin: pin,
+      idToken: idToken,
+    );
+    if (result != null && result['ok'] == true) {
+      await _cargarDesdeServidor();
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> createFamilyInvitation() =>
+      _client.createInvitation();
+
+  Future<Map<String, dynamic>?> approveFamilyMember(int userId) async {
+    final result = await _client.approveMember(userId);
+    if (result != null && result['ok'] == true) {
+      await _cargarDesdeServidor();
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> linkGoogleToCurrentAccount(String idToken) =>
+      _client.linkGoogle(idToken);
+
+  Future<Map<String, dynamic>?> checkAuthStatus() => _client.authStatus();
+
+  Future<void> refreshFromServer() => _cargarDesdeServidor();
+
+  Future<void> clearAuthSession() => AuthSession.clear();
 
   Future<void> setUsuarioActivo(int id, bool activo) async {
     final box = _box(_boxUsuarios);

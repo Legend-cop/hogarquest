@@ -31,9 +31,6 @@ class ServerConfig {
   /// Orden en que la app nativa probará las direcciones (solo la nube).
   static List<String> get candidateUrls => [cloudUrl];
 
-  static const String writeToken =
-      'hq-aCOYOzECZhLg04xREE1a1WlAoRJp3exLGJB63cQB';
-
   /// URL que la app nativa debe usar (se rellena al encontrar el servidor).
   static String activaUrl = cloudUrl;
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'auth_session.dart';
 import 'server_config.dart';
 
 /// Cliente de sincronización para plataformas nativas (Android/Windows):
@@ -33,7 +34,7 @@ class SyncClient {
         HttpClient? client;
         try {
           client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-          final req = await client.getUrl(Uri.parse('$url/api/db'));
+          final req = await client.getUrl(Uri.parse('$url/health'));
           final res = await req.close();
           await res.drain();
           if (res.statusCode == 200) {
@@ -72,6 +73,8 @@ class SyncClient {
       try {
         client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
         final req = await client.getUrl(Uri.parse('$base/api/db'));
+        final token = await AuthSession.readToken();
+        if (token != null) req.headers.set('Authorization', 'Bearer $token');
         final res = await req.close();
         final body = await res.transform(utf8.decoder).join();
         if (res.statusCode == 200 && body.isNotEmpty) {
@@ -93,14 +96,17 @@ class SyncClient {
   Future<Map<String, dynamic>?> loginServerSide(
     String usuario,
     String password,
+    String familyCode,
   ) => _loginServerSide(
     usuario,
     password,
+    familyCode,
   ).timeout(const Duration(seconds: 10), onTimeout: () => null);
 
   Future<Map<String, dynamic>?> _loginServerSide(
     String usuario,
     String password,
+    String familyCode,
   ) async {
     final base = await encontrarBase();
     if (base == null) return null;
@@ -109,14 +115,26 @@ class SyncClient {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       final req = await client.postUrl(Uri.parse('$base/api/login'));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'usuario': usuario, 'password': password}));
+      req.write(
+        jsonEncode({
+          'usuario': usuario,
+          'password': password,
+          'familyCode': familyCode,
+        }),
+      );
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode == 200 && body.isNotEmpty) {
+      if (body.isNotEmpty) {
         final decoded = jsonDecode(body);
-        if (decoded is Map && decoded['ok'] == true && decoded['user'] is Map) {
-          return Map<String, dynamic>.from(decoded['user']);
+        if (decoded is Map &&
+            decoded['ok'] == true &&
+            decoded['user'] is Map &&
+            res.statusCode == 200) {
+          final result = Map<String, dynamic>.from(decoded);
+          await _saveSession(result);
+          return result;
         }
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
       }
     } catch (_) {
       // Error de red: se ignora y se devuelve null.
@@ -124,6 +142,129 @@ class SyncClient {
       client?.close(force: true);
     }
     return null;
+  }
+
+  Future<Map<String, dynamic>?> googleLogin(String idToken) =>
+      _postAuth('/api/auth/google/login', {'idToken': idToken});
+
+  Future<Map<String, dynamic>?> createFamily({
+    required String idToken,
+    required String userName,
+    required String familyName,
+  }) => _postAuth('/api/auth/google/family', {
+    'idToken': idToken,
+    'userName': userName,
+    'familyName': familyName,
+  });
+
+  Future<Map<String, dynamic>?> joinFamily({
+    required String invitationCode,
+    required String userName,
+    String? pin,
+    String? idToken,
+  }) => _postAuth('/api/auth/join', {
+    'invitationCode': invitationCode,
+    'userName': userName,
+    'pin': pin,
+    'idToken': idToken,
+  });
+
+  Future<Map<String, dynamic>?> _postAuth(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    final base = await encontrarBase();
+    if (base == null) return null;
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final req = await client.postUrl(Uri.parse('$base$path'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(payload));
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (body.isEmpty) return null;
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) return null;
+      final result = Map<String, dynamic>.from(decoded);
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          result['ok'] == true) {
+        await _saveSession(result);
+      }
+      return result;
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  Future<void> _saveSession(Map<String, dynamic> result) async {
+    final token = result['sessionToken'];
+    final familyCode = result['familyCode'];
+    if (token is String && familyCode is String) {
+      await AuthSession.save(token: token, familyCode: familyCode);
+    }
+  }
+
+  Future<Map<String, dynamic>?> createInvitation() =>
+      _postAuthenticated('/api/auth/invitations', const {});
+
+  Future<Map<String, dynamic>?> approveMember(int memberUserId) =>
+      _postAuthenticated('/api/auth/approve', {'memberUserId': memberUserId});
+
+  Future<Map<String, dynamic>?> linkGoogle(String idToken) =>
+      _postAuthenticated('/api/auth/link-google', {'idToken': idToken});
+
+  Future<Map<String, dynamic>?> authStatus() =>
+      _getAuthenticated('/api/auth/status');
+
+  Future<Map<String, dynamic>?> _postAuthenticated(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    final base = await encontrarBase();
+    final token = await AuthSession.readToken();
+    if (base == null || token == null) return null;
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final req = await client.postUrl(Uri.parse('$base$path'));
+      req.headers.contentType = ContentType.json;
+      req.headers.set('Authorization', 'Bearer $token');
+      req.write(jsonEncode(payload));
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (body.isEmpty) return null;
+      final decoded = jsonDecode(body);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _getAuthenticated(String path) async {
+    final base = await encontrarBase();
+    final token = await AuthSession.readToken();
+    if (base == null || token == null) return null;
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final req = await client.getUrl(Uri.parse('$base$path'));
+      req.headers.set('Authorization', 'Bearer $token');
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (body.isEmpty) return null;
+      final decoded = jsonDecode(body);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close(force: true);
+    }
   }
 
   Future<void> pushDb(Map<String, dynamic> db) async {
@@ -142,7 +283,9 @@ class SyncClient {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       final req = await client.postUrl(Uri.parse('$base/api/db'));
       req.headers.contentType = ContentType.json;
-      req.headers.set('X-Write-Token', ServerConfig.writeToken);
+      final token = await AuthSession.readToken();
+      if (token == null) return;
+      req.headers.set('Authorization', 'Bearer $token');
       req.write(jsonEncode(db));
       final res = await req.close();
       await res.drain();
@@ -205,7 +348,9 @@ class SyncClient {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       final req = await client.postUrl(Uri.parse('$base$path'));
       req.headers.contentType = ContentType.json;
-      req.headers.set('X-Write-Token', ServerConfig.writeToken);
+      final token = await AuthSession.readToken();
+      if (token == null) return;
+      req.headers.set('Authorization', 'Bearer $token');
       req.write(jsonEncode(body));
       final res = await req.close();
       await res.drain();
@@ -235,8 +380,29 @@ class SyncClient {
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+      final ticketReq = await client
+          .postUrl(Uri.parse('$base/api/events/ticket'))
+          .timeout(const Duration(seconds: 5));
+      ticketReq.headers.contentType = ContentType.json;
+      final token = await AuthSession.readToken();
+      if (token == null) {
+        client.close(force: true);
+        _conectandoSse = false;
+        return;
+      }
+      ticketReq.headers.set('Authorization', 'Bearer $token');
+      final ticketRes = await ticketReq.close();
+      final ticketBody = await ticketRes.transform(utf8.decoder).join();
+      if (ticketRes.statusCode != 200) {
+        client.close(force: true);
+        _conectandoSse = false;
+        _reconectarEnBreve(const Duration(seconds: 8));
+        return;
+      }
+      final ticketJson = jsonDecode(ticketBody) as Map<String, dynamic>;
+      final ticket = ticketJson['ticket'] as String;
       final req = await client
-          .getUrl(Uri.parse('$base/api/events'))
+          .getUrl(Uri.parse('$base/api/events?ticket=$ticket'))
           .timeout(const Duration(seconds: 5));
       req.headers.set('Accept', 'text/event-stream');
 

@@ -12,7 +12,20 @@
           "package_name": "com.hogarquest.hogarquest"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "833781012070-qlahubhje3g8327sqar09cevrj081vgf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hogarquest.hogarquest",
+            "certificate_hash": "7ad85c85e78aa5d52380dcfc3faecfc2bd5bb508"
+          }
+        },
+        {
+          "client_id": "833781012070-enp44eqr5vbdpme15f50bsi9k28o112s.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyA3Oe94su62xd70Ax-0Osx7qUHyCHTfqF8"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "833781012070-enp44eqr5vbdpme15f50bsi9k28o112s.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

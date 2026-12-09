@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'server_config.dart';
+import 'auth_session.dart';
 import 'sync_client_io.dart';
 
 /// Sube una imagen de perfil al servidor (Android/Windows).
@@ -22,7 +22,12 @@ class UploadClient {
         ..connectionTimeout = const Duration(seconds: 10);
       final req = await client.postUrl(Uri.parse('$base/api/upload'));
       req.headers.contentType = ContentType.parse(mime);
-      req.headers.set('X-Write-Token', ServerConfig.writeToken);
+      final token = await AuthSession.readToken();
+      if (token == null) {
+        client.close(force: true);
+        return null;
+      }
+      req.headers.set('Authorization', 'Bearer $token');
       req.add(bytes);
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();

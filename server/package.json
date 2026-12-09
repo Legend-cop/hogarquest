@@ -4,7 +4,8 @@
   "description": "Servidor de sincronización de HogarQuest (API + web + fotos)",
   "main": "hogarquest_server.js",
   "scripts": {
-    "start": "node hogarquest_server.js"
+    "start": "node hogarquest_server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "mongodb": "^6.8.0",
