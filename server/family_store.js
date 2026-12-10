@@ -58,8 +58,13 @@ function migrateLegacyDatabase(database, now = Date.now()) {
 }
 
 class FamilyStore {
-  constructor(families = []) {
+  constructor(families = [], pendingAccounts = []) {
     this.families = new Map(families.map((family) => [family.id, family]));
+    this.pendingAccounts = new Map(
+      pendingAccounts
+        .filter((account) => account && account.uid)
+        .map((account) => [String(account.uid), account]),
+    );
   }
 
   list() {
@@ -86,10 +91,77 @@ class FamilyStore {
     return null;
   }
 
+  getPendingAccount(uid) {
+    return this.pendingAccounts.get(String(uid)) || null;
+  }
+
+  listPendingAccounts() {
+    return Array.from(this.pendingAccounts.values(), clone);
+  }
+
+  registerAccount({ uid, name, role, now = Date.now() }) {
+    const nombre = String(name || '').trim();
+    if (!uid || nombre.length < 2) {
+      throw new TypeError('La cuenta requiere identidad y un nombre válido.');
+    }
+    if (role !== 'admin' && role !== 'integrante') {
+      throw new TypeError('El rol de la cuenta no es válido.');
+    }
+    if (this.getByUid(uid)) throw new Error('La cuenta ya pertenece a un hogar.');
+    const existing = this.getPendingAccount(uid);
+    if (existing) {
+      if (existing.nombre !== nombre || existing.rol !== role) {
+        throw new Error('La cuenta ya fue registrada con otros datos.');
+      }
+      return existing;
+    }
+    const account = {
+      uid: String(uid),
+      nombre,
+      rol: role,
+      createdAt: now,
+    };
+    this.pendingAccounts.set(account.uid, account);
+    return account;
+  }
+
+  removePendingAccount(uid) {
+    return this.pendingAccounts.delete(String(uid));
+  }
+
   getMember(familyId, userId) {
     const family = this.getById(familyId);
     if (!family) return null;
     return family.members.find((entry) => entry.userId === userId) || null;
+  }
+
+  addMember({ familyId, createdBy, userId, role = 'integrante' }) {
+    const family = this.getById(familyId);
+    const creator = this.getMember(familyId, createdBy);
+    if (!family || !creator || creator.role !== 'admin' ||
+        creator.status !== 'approved') {
+      throw new Error('Solo un administrador aprobado puede crear cuentas.');
+    }
+    if (userId == null || this.getMember(familyId, userId)) {
+      throw new Error('La cuenta ya pertenece al hogar.');
+    }
+    if (role !== 'admin' && role !== 'integrante') {
+      throw new TypeError('El rol de la cuenta no es válido.');
+    }
+    if (role === 'admin' &&
+        family.members.filter((entry) =>
+          entry.role === 'admin' && entry.status !== 'inactive').length >= 2) {
+      throw new Error('El hogar ya tiene el máximo de dos administradores.');
+    }
+    const member = {
+      uid: null,
+      uids: [],
+      userId,
+      role,
+      status: 'approved',
+    };
+    family.members.push(member);
+    return member;
   }
 
   bindIdentity(familyId, userId, uid) {

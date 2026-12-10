@@ -14,7 +14,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/mascots.dart';
 import '../widgets/hq_design.dart';
 import '../widgets/icono3d.dart';
-import '../widgets/icons3d.dart';
 import '../models/reward.dart';
 import '../models/redemption.dart';
 import '../models/user.dart';
@@ -865,6 +864,7 @@ class _UserRewardsView extends StatefulWidget {
 class _UserRewardsViewState extends State<_UserRewardsView> {
   List<Reward> _recompensas = [];
   List<(Redemption, Reward)> _canjes = [];
+  bool _hayTareasVencidas = false;
   bool _cargando = true;
 
   @override
@@ -886,6 +886,9 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
     try {
       _recompensas = await widget.app.listarRecompensas();
       _canjes = await widget.app.canjesDe(widget.user.id!);
+      _hayTareasVencidas = await widget.app.tieneTareasVencidas(
+        widget.user.id!,
+      );
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
@@ -927,49 +930,39 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
           child: ReferenciaTitulo(
             'CANJEA TU ESFUERZO',
             'Premios',
-            icono: Icono3DTipo.regalo,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: amarilloFondoTema(context),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Bolt3D(size: 30, animar: false),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'SALDO DISPONIBLE',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.amarilloOscuro,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${widget.user.puntos} puntos',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: textoTema(context),
-                        ),
-                      ),
-                    ],
-                  ),
+            actions: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-              ],
-            ),
+                decoration: BoxDecoration(
+                  color: amarilloFondoTema(context),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.bolt_rounded,
+                      color: AppColors.amarilloOscuro,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${widget.user.puntos} XP',
+                      style: TextStyle(
+                        color: esOscuro(context)
+                            ? AppColors.amarilloPastel
+                            : const Color(0xFF493617),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -982,13 +975,79 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final cols = constraints.maxWidth >= 700 ? 3 : 2;
+                    final gridWidth = constraints.maxWidth
+                        .clamp(0.0, 800.0)
+                        .toDouble();
+                    final cols = gridWidth >= 760
+                        ? 3
+                        : gridWidth >= 520
+                        ? 2
+                        : 1;
+                    final cardWidth = (gridWidth - 24 - (cols - 1) * 12) / cols;
+                    final ratio = (cardWidth / 260).clamp(0.9, 1.8).toDouble();
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 800),
                         child: ListView(
                           padding: const EdgeInsets.all(12),
                           children: [
+                            if (_hayTareasVencidas) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFCE4F3),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: AppColors.rojo,
+                                    width: 2,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0xFFD5E5DC),
+                                      offset: Offset(0, 5),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.lock_outline_rounded,
+                                      color: AppColors.rojo,
+                                      size: 28,
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Canjes bloqueados',
+                                            style: TextStyle(
+                                              color: AppColors.rojo,
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Tienes tareas vencidas. Complétalas para poder canjear recompensas.',
+                                            style: TextStyle(
+                                              color: textoSuaveTema(context),
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
                             if (_canjes.isNotEmpty) ...[
                               _MisCanjes(entre: _canjes, user: widget.user),
                               const SizedBox(height: 4),
@@ -999,7 +1058,7 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                               crossAxisCount: cols,
                               mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
-                              childAspectRatio: 0.66,
+                              childAspectRatio: ratio,
                               children: [
                                 for (final r in _recompensas)
                                   _UserRewardCard(
@@ -1007,6 +1066,9 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                                     jaCanjeado: _canjes.any(
                                       (c) => c.$2.id == r.id,
                                     ),
+                                    tienePuntos:
+                                        widget.user.puntos >= r.costoPuntos,
+                                    tareasVencidas: _hayTareasVencidas,
                                     onCanjear: () => _canjearRecompensa(r),
                                   ),
                               ],
@@ -1028,143 +1090,194 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
 class _UserRewardCard extends StatelessWidget {
   final Reward reward;
   final bool jaCanjeado;
+  final bool tienePuntos;
+  final bool tareasVencidas;
   final VoidCallback onCanjear;
 
   const _UserRewardCard({
     required this.reward,
     required this.jaCanjeado,
+    required this.tienePuntos,
+    required this.tareasVencidas,
     required this.onCanjear,
   });
 
   @override
   Widget build(BuildContext context) {
     final r = reward;
-    return DuoCard(
-      padding: const EdgeInsets.all(12),
+    final bloqueado = jaCanjeado || !tienePuntos || tareasVencidas;
+    final icono = _iconoRecompensa(r.nombre);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: superficieTema(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: esOscuro(context)
+              ? AppColors.grisMedio.withValues(alpha: 0.35)
+              : const Color(0xFFD8E8DC),
+          width: 2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x263D8C62),
+            offset: Offset(0, 6),
+            blurRadius: 0,
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            height: 70,
+            height: 100,
             decoration: BoxDecoration(
-              color: AppColors.amarillo.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFFFF0A8),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x3DE6C94F),
+                  offset: Offset(0, 4),
+                  blurRadius: 0,
+                ),
+              ],
             ),
             child: (r.foto.isNotEmpty || r.fotoLocal.isNotEmpty)
                 ? Center(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       child: FotoWidget(
                         url: _resolverFoto(r.foto),
                         local: r.fotoLocal,
-                        size: 64,
+                        size: 82,
                         placeholder: Icon(
-                          jaCanjeado ? Icons.check : Icons.card_giftcard,
-                          color: jaCanjeado
-                              ? AppColors.grisMedio
-                              : AppColors.verde,
-                          size: 30,
+                          icono,
+                          color: AppColors.verdeProfundo,
+                          size: 36,
                         ),
                       ),
                     ),
                   )
                 : Center(
                     child: Icon(
-                      jaCanjeado ? Icons.check : Icons.card_giftcard,
-                      color: jaCanjeado ? AppColors.grisMedio : AppColors.verde,
-                      size: 32,
+                      icono,
+                      color: AppColors.verdeProfundo,
+                      size: 36,
                     ),
                   ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 18),
           Text(
             r.nombre,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-          ),
-          const SizedBox(height: 2),
-          Expanded(
-            child: Text(
-              r.descripcion,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: textoSuaveTema(context)),
+            style: TextStyle(
+              color: esOscuro(context)
+                  ? textoTema(context)
+                  : AppColors.verdeProfundo,
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+              height: 1.15,
             ),
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _OroChip(pts: r.costoPuntos),
-              if (jaCanjeado) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: verdeFondoTema(context),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Canjeado',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: esOscuro(context)
-                          ? AppColors.verde
-                          : AppColors.verdeOscuro,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          const SizedBox(height: 5),
+          Text(
+            '${r.costoPuntos} pts',
+            style: const TextStyle(
+              color: Color(0xFF4F3A22),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
           ),
           const Spacer(),
           const SizedBox(height: 8),
-          _MiniBoton(
+          _BotonCanje(
             label: jaCanjeado ? 'Canjeado' : 'Canjear',
-            color: jaCanjeado
-                ? (esOscuro(context)
-                      ? AppColors.grisMedio
-                      : AppColors.grisOscuro)
-                : AppColors.verde,
-            borderColor: jaCanjeado
-                ? (esOscuro(context)
-                      ? AppColors.grisMedio
-                      : AppColors.grisOscuro)
-                : AppColors.verdeOscuro,
-            onPressed: jaCanjeado ? null : onCanjear,
+            bloqueado: bloqueado,
+            onPressed: bloqueado ? null : onCanjear,
           ),
         ],
       ),
     );
   }
+
+  static IconData _iconoRecompensa(String nombre) {
+    final normalizado = nombre.toLowerCase();
+    if (normalizado.contains('película') ||
+        normalizado.contains('pelicula') ||
+        normalizado.contains('cine')) {
+      return Icons.movie_creation_outlined;
+    }
+    if (normalizado.contains('postre') ||
+        normalizado.contains('pastel') ||
+        normalizado.contains('torta')) {
+      return Icons.cake_outlined;
+    }
+    if (normalizado.contains('juego') || normalizado.contains('videojuego')) {
+      return Icons.sports_esports_outlined;
+    }
+    if (normalizado.contains('helado')) return Icons.icecream_outlined;
+    return Icons.card_giftcard_outlined;
+  }
 }
 
-/// Botón relleno compacto estilo referencia (altura 44) para las tarjetas.
-class _MiniBoton extends StatelessWidget {
+class _BotonCanje extends StatelessWidget {
   final String label;
-  final Color color;
-  final Color borderColor;
+  final bool bloqueado;
   final VoidCallback? onPressed;
 
-  const _MiniBoton({
+  const _BotonCanje({
     required this.label,
-    required this.color,
-    required this.borderColor,
+    required this.bloqueado,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return DuoButton(
-      fullWidth: false,
-      onPressed: onPressed,
-      color: color,
-      borderColor: borderColor,
-      label: label,
+    final color = bloqueado ? const Color(0xFF91DDB0) : AppColors.verde;
+    final texto = bloqueado ? AppColors.grisMedio : Colors.white;
+    return SizedBox(
+      height: 48,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: bloqueado
+                      ? const Color(0xFF7EC79B)
+                      : AppColors.verdeOscuro,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  bloqueado ? Icons.lock_outline : Icons.card_giftcard,
+                  color: texto,
+                  size: 18,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: texto,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

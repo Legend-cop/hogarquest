@@ -15,7 +15,7 @@ import '../widgets/hq_design.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
-import '../widgets/insignia_parche.dart';
+import '../widgets/insignia_tarjeta.dart';
 import '../widgets/playful_motion.dart';
 import '../widgets/user_avatar.dart';
 
@@ -99,7 +99,6 @@ class _RankingScreenState extends State<RankingScreen> {
         valor: '${racha.racha} días',
         detalle: racha.nombre,
         color: AppColors.rojo,
-        valorRacha: racha.racha,
       ),
       _Recorde(
         icon: Icons.bolt,
@@ -175,7 +174,16 @@ class _RankingScreenState extends State<RankingScreen> {
             child: ReferenciaTitulo(
               esAdmin ? 'COMPITE EN FAMILIA' : 'CLASIFICACIÓN FAMILIAR',
               esAdmin ? 'Ranking' : 'Mi ranking',
-              icono: Icono3DTipo.estrella,
+              icono: esAdmin ? Icono3DTipo.estrella : null,
+              actions: esAdmin
+                  ? const []
+                  : const [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        color: AppColors.amarillo,
+                        size: 36,
+                      ),
+                    ],
             ),
           ),
           Padding(
@@ -186,7 +194,7 @@ class _RankingScreenState extends State<RankingScreen> {
               items: const [
                 (icon: Icons.groups_outlined, label: 'Familiar'),
                 (icon: Icons.military_tech_outlined, label: 'Liga'),
-                (icon: Icons.star_outline, label: 'Fama'),
+                (icon: Icons.workspace_premium_outlined, label: 'Fama'),
               ],
             ),
           ),
@@ -229,8 +237,9 @@ class _RankingScreenState extends State<RankingScreen> {
             child: EmptyState(
               mascota: MascotType.pepita,
               icon: Icons.leaderboard,
-              message: 'No hay datos disponibles',
-              hint: 'Completa tareas para ver el ranking.',
+              message: 'No hay integrantes activos',
+              hint:
+                  'Activa o sincroniza los perfiles infantiles para mostrar el ranking.',
             ),
           ),
         ],
@@ -287,13 +296,24 @@ class _RankingScreenState extends State<RankingScreen> {
   Widget _vistaLiga({required bool esAdmin, required User user}) {
     final (liga, posicion) = _ligaUsuario;
     final idxLiga = GamificationService.indiceLiga(user.puntosTotales);
+    final semanaUsuario = _rankingSemanal.where(
+      (entrada) => entrada.$1.id == user.id,
+    );
+    final puntosSemana = semanaUsuario.isEmpty
+        ? 0
+        : semanaUsuario.first.$2 - semanaUsuario.first.$3;
     return ListView(
       padding: const EdgeInsets.only(bottom: 20),
       children: [
         if (!esAdmin && liga != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-            child: _PosicionLiga(liga: liga, posicion: posicion, user: user),
+            child: _PosicionLiga(
+              liga: liga,
+              posicion: posicion,
+              puntosSemana: puntosSemana,
+              user: user,
+            ),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -369,8 +389,7 @@ class _RankingScreenState extends State<RankingScreen> {
 // META FAMILIAR
 // ---------------------------------------------------------------------------
 
-/// Meta familiar estilo referencia: CardBox con el título en una línea
-/// (w900) y ProgressLine azul; el niño ve además cuánto falta.
+/// Meta familiar con la tarjeta clara y la barra de avance de la referencia.
 class _MetaFamiliar extends StatelessWidget {
   final int puntos;
   final int meta;
@@ -379,39 +398,72 @@ class _MetaFamiliar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prog = meta <= 0 ? 0.0 : (puntos / meta).clamp(0.0, 1.0);
+    final oscuro = esOscuro(context);
+    final faltan = (meta - puntos).clamp(0, meta);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.verdeProfundo,
-        borderRadius: BorderRadius.circular(16),
+        color: oscuro ? AppColors.superficieOscura : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: oscuro
+              ? AppColors.grisMedio.withValues(alpha: 0.3)
+              : const Color(0xFFD4E7DC),
+          width: 2,
+        ),
+        boxShadow: oscuro
+            ? const []
+            : const [BoxShadow(color: Color(0xFFD5E5DC), offset: Offset(0, 5))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Meta familiar',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Meta familiar',
+                  style: TextStyle(
+                    color: textoTema(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              Text(
+                '$puntos / $meta pts',
+                style: const TextStyle(
+                  color: AppColors.verde,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               value: prog,
-              minHeight: 10,
-              color: Colors.amber,
-              backgroundColor: Colors.white24,
+              minHeight: 14,
+              color: AppColors.verde,
+              backgroundColor: oscuro
+                  ? Colors.white12
+                  : const Color(0xFFE4F3ED),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
-            '$puntos / $meta pts conseguidos',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            faltan > 0
+                ? 'Faltan $faltan puntos para completar la meta juntos.'
+                : '¡Meta familiar completada!',
+            style: TextStyle(
+              color: textoSuaveTema(context),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -426,11 +478,13 @@ class _MetaFamiliar extends StatelessWidget {
 class _PosicionLiga extends StatelessWidget {
   final String liga;
   final int posicion;
+  final int puntosSemana;
   final User user;
 
   const _PosicionLiga({
     required this.liga,
     required this.posicion,
+    required this.puntosSemana,
     required this.user,
   });
 
@@ -483,73 +537,62 @@ class _PosicionLiga extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _colorLiga(liga);
-    final idx = GamificationService.indiceLiga(user.puntosTotales);
-    final faltan = GamificationService.puntosParaSiguienteLiga(
-      user.puntosTotales,
-    );
-    final sig = idx + 1 < GamificationService.ligas.length
-        ? GamificationService.ligas[idx + 1]
-        : null;
-    return CardBox(
-      color: amarilloFondoTema(context),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.verdeProfundo,
+        borderRadius: BorderRadius.circular(24),
+      ),
       child: Row(
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.35),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Medal3D(size: 34, tono: medalTonoDe(liga), animar: false),
-            ),
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Tu liga actual',
+                  'TU POSICIÓN EN LIGA ${liga.toUpperCase()}',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: textoTema(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  liga,
-                  style: TextStyle(
-                    fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: textoTema(context),
+                    color: Colors.white.withValues(alpha: 0.72),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  faltan > 0 && sig != null
-                      ? 'Faltan $faltan pts para $sig'
-                      : '¡Liga máxima alcanzada! 👑',
+                  posicion > 0 ? '$posicion.º puesto' : 'Aún sin puesto',
+                  style: const TextStyle(
+                    fontSize: 34,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${user.nombre} · $puntosSemana XP esta semana',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: textoSuaveTema(context),
+                    color: Colors.white.withValues(alpha: 0.72),
                   ),
                 ),
               ],
             ),
           ),
-          Trophy3D(size: 40, animar: false),
+          const SizedBox(width: 16),
+          Container(
+            width: 80,
+            height: 80,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFC900),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.military_tech_outlined,
+              color: Color(0xFF173B33),
+              size: 42,
+            ),
+          ),
         ],
       ),
     );
@@ -573,14 +616,32 @@ class _LigasSeccion extends StatefulWidget {
 }
 
 class _LigasSeccionState extends State<_LigasSeccion> {
-  late final PageController _ctrl;
-  late int _pagina;
+  late final ScrollController _ctrl;
+
+  double _offsetInicial(int indice) => indice > 2 ? (indice - 2) * 120.0 : 0;
 
   @override
   void initState() {
     super.initState();
-    _pagina = widget.idxLiga;
-    _ctrl = PageController(initialPage: widget.idxLiga, viewportFraction: 0.54);
+    _ctrl = ScrollController(
+      initialScrollOffset: _offsetInicial(widget.idxLiga),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _LigasSeccion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.idxLiga != widget.idxLiga) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _ctrl.hasClients) {
+          _ctrl.animateTo(
+            _offsetInicial(widget.idxLiga),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -592,108 +653,81 @@ class _LigasSeccionState extends State<_LigasSeccion> {
   @override
   Widget build(BuildContext context) {
     final ligas = GamificationService.ligas;
-    final suave = textoSuaveTema(context);
+    final actual = ligas[widget.idxLiga];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            'Ligas · ${ligas[widget.idxLiga]}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Ligas mensuales',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+            ),
+            Text(
+              'Liga actual: $actual',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: textoSuaveTema(context),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SizedBox(
-          height: 196,
-          child: PageView.builder(
+          height: 82,
+          child: ListView.builder(
             controller: _ctrl,
+            scrollDirection: Axis.horizontal,
+            itemExtent: 120,
             itemCount: ligas.length,
-            onPageChanged: (i) => setState(() => _pagina = i),
             itemBuilder: (context, i) {
-              final actual = i == widget.idxLiga;
-              final alcanzada = i <= widget.idxLiga;
-              final umbral = GamificationService.umbralLiga(i);
-              return AnimatedPadding(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.symmetric(
-                  horizontal: actual ? 2 : 6,
-                  vertical: actual ? 0 : 8,
-                ),
-                child: Opacity(
-                  opacity: alcanzada ? 1 : 0.45,
-                  child: CardBox(
-                    color: actual ? amarilloFondoTema(context) : null,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
+              final liga = ligas[i];
+              final esActual = i == widget.idxLiga;
+              final color = _PosicionLiga._colorLiga(liga);
+              final fondoMedalla = liga == 'Bronce'
+                  ? const Color(0xFFFF5B7A)
+                  : (esOscuro(context)
+                        ? color.withValues(alpha: 0.24)
+                        : Color.lerp(Colors.white, color, 0.28)!);
+              return Column(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: fondoMedalla,
+                      shape: BoxShape.circle,
+                      border: esActual
+                          ? Border.all(color: const Color(0xFF064E3B), width: 4)
+                          : null,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Medal3D(
-                          size: actual ? 60 : 46,
-                          tono: medalTonoDe(ligas[i]),
-                          animar: actual,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          ligas[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: actual ? 15 : 13,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          alcanzada
-                              ? (actual
-                                    ? 'Tu liga · $umbral pts'
-                                    : 'Alcanzada ✓')
-                              : 'Desde $umbral pts',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: suave,
-                          ),
-                        ),
-                        if (!alcanzada) ...[
-                          const SizedBox(height: 6),
-                          Icon(Icons.lock_rounded, size: 14, color: suave),
-                        ],
-                      ],
+                    child: Icon(
+                      Icons.military_tech_outlined,
+                      size: 28,
+                      color: esActual
+                          ? const Color(0xFF064E3B)
+                          : (esOscuro(context)
+                                ? Colors.white54
+                                : const Color(0xFFA8B5AE)),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 7),
+                  Text(
+                    liga,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: textoTema(context),
+                    ),
+                  ),
+                ],
               );
             },
-          ),
-        ),
-        const SizedBox(height: 10),
-        // Puntitos que marcan la página actual del carrusel.
-        Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < ligas.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: i == _pagina ? 14 : 6,
-                  height: 6,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: i == _pagina
-                        ? AppColors.verde
-                        : suave.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-            ],
           ),
         ),
       ],
@@ -719,21 +753,55 @@ class _LigaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tinta = textoTema(context);
-    return CardBox(
-      color: esActual ? verdeFondoTema(context) : null,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      margin: const EdgeInsets.only(bottom: 8),
+    final colorPuesto = switch (posicion) {
+      1 => const Color(0xFFFFC928),
+      2 => const Color(0xFFE4F0EC),
+      3 => const Color(0xFFF56A86),
+      _ => const Color(0xFFEAF3EE),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: esActual
+            ? (esOscuro(context)
+                  ? AppColors.verde.withValues(alpha: 0.18)
+                  : const Color(0xFFC9F4D6))
+            : (esOscuro(context) ? AppColors.superficieOscura : Colors.white),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: esActual
+              ? AppColors.verde
+              : (esOscuro(context)
+                    ? AppColors.grisMedio.withValues(alpha: 0.3)
+                    : const Color(0xFFD4E7DC)),
+          width: 2,
+        ),
+        boxShadow: esOscuro(context)
+            ? const []
+            : const [BoxShadow(color: Color(0xFFD5E5DC), offset: Offset(0, 5))],
+      ),
       child: Row(
         children: [
-          Text(
-            '$posicion',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: tinta,
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colorPuesto,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$posicion',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: posicion == 1 || posicion == 3
+                    ? const Color(0xFF173B33)
+                    : tinta,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               user.nombre,
@@ -742,12 +810,29 @@ class _LigaRow extends StatelessWidget {
             ),
           ),
           if (esActual) ...[
-            const Chip(label: Text('¡Eres tú!')),
-            const SizedBox(width: 8),
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.verde.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Text(
+                '¡Eres tú!',
+                style: TextStyle(
+                  color: AppColors.verdeOscuro,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
           ],
           Text(
             '$pts XP',
-            style: TextStyle(fontWeight: FontWeight.w800, color: tinta),
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: AppColors.verde,
+            ),
           ),
         ],
       ),
@@ -772,7 +857,7 @@ class _Podio extends StatelessWidget {
     final orden = <((User, int, int), int, double, Color)>[
       (top3[1], 2, 90.0, AppColors.azul),
       (top3[0], 1, 130.0, AppColors.amarillo),
-      (top3[2], 3, 70.0, AppColors.morado),
+      (top3[2], 3, 70.0, const Color(0xFFF56A86)),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -858,7 +943,7 @@ class _PodioPuesto extends StatelessWidget {
             style: const TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
+              color: Color(0xFF173B33),
             ),
           ),
         ),
@@ -887,16 +972,33 @@ class _RankRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neto = puntos - perdidos;
+    final colorPuesto = switch (posicion) {
+      1 => const Color(0xFFFFC928),
+      2 => const Color(0xFFE4F0EC),
+      3 => const Color(0xFFF56A86),
+      _ => const Color(0xFFEAF3EE),
+    };
     return CardBox(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          SizedBox(
-            width: 26,
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colorPuesto,
+              shape: BoxShape.circle,
+            ),
             child: Text(
               '$posicion',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: posicion == 1 || posicion == 3
+                    ? const Color(0xFF173B33)
+                    : textoTema(context),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -948,35 +1050,27 @@ class _Recorde {
   final String detalle;
   final Color color;
 
-  /// Días de racha (solo el récord de fuego): la llama 3D crece con ellos.
-  final int? valorRacha;
-
   const _Recorde({
     required this.icon,
     required this.titulo,
     required this.valor,
     required this.detalle,
     required this.color,
-    this.valorRacha,
   });
 }
 
-/// Récords familiares: tarjetas grandes con icono 3D animado, el valor
-/// gigante con el color del récord y el nombre de quien lo tiene. Cada
-/// tarjeta entra deslizándose (entrada escalonada).
+/// Récords familiares con tarjetas compactas y un valor alineado a la derecha.
 class _RecordsSeccion extends StatelessWidget {
   final List<_Recorde> records;
   const _RecordsSeccion({required this.records});
 
-  static Widget _icono(IconData icon, {int? racha}) {
+  static IconData _icono(IconData icon) {
     if (icon == Icons.local_fire_department) {
-      return Flame3D(size: 36, animar: true, racha: racha);
+      return Icons.local_fire_department_outlined;
     }
-    if (icon == Icons.bolt) return Bolt3D(size: 36, animar: true);
-    if (icon == Icons.check_circle) {
-      return ClipboardCheck3D(size: 36, animar: true);
-    }
-    return Trophy3D(size: 36, animar: true);
+    if (icon == Icons.bolt) return Icons.bolt_outlined;
+    if (icon == Icons.check_circle) return Icons.check_circle_outline_rounded;
+    return Icons.emoji_events_outlined;
   }
 
   @override
@@ -986,99 +1080,96 @@ class _RecordsSeccion extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'Récords familiares',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: textoTema(context),
+              ),
             ),
-            const SizedBox(width: 8),
-            Trophy3D(size: 22, animar: true),
           ],
         ),
         const SizedBox(height: 10),
         for (var i = 0; i < records.length; i++)
           PlayfulEntrance(
             delayMs: i * 110,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: CardBox(
-                color: records[i].color.withValues(alpha: 0.08),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: esOscuro(context)
+                    ? AppColors.superficieOscura
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: esOscuro(context)
+                      ? AppColors.grisMedio.withValues(alpha: 0.3)
+                      : const Color(0xFFD4E7DC),
+                  width: 2,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: records[i].color.withValues(alpha: 0.25),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: _icono(
-                          records[i].icon,
-                          racha: records[i].valorRacha,
+                boxShadow: esOscuro(context)
+                    ? const []
+                    : const [
+                        BoxShadow(
+                          color: Color(0xFFD5E5DC),
+                          offset: Offset(0, 5),
                         ),
-                      ),
+                      ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: records[i].color.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            records[i].titulo,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: textoSuaveTema(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            records[i].valor,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: records[i].color,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.person_rounded,
-                                size: 14,
-                                color: textoSuaveTema(context),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  records[i].detalle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: textoSuaveTema(context),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    child: Icon(
+                      _icono(records[i].icon),
+                      color: records[i].color,
+                      size: 28,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          records[i].titulo.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: textoSuaveTema(context),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          records[i].detalle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            color: textoTema(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    records[i].valor,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: textoTema(context),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1088,11 +1179,12 @@ class _RecordsSeccion extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// SALÓN DE LA FAMA (insignias + logros en camino)
+// FAMA (insignias + logros en camino)
 // ---------------------------------------------------------------------------
 
 class _MetaProgreso {
   final String nombre;
+  final String tipo;
   final int valor;
   final int max;
 
@@ -1101,10 +1193,32 @@ class _MetaProgreso {
 
   const _MetaProgreso({
     required this.nombre,
+    required this.tipo,
     required this.valor,
     required this.max,
     required this.icono,
   });
+}
+
+class _LogroIcono extends StatelessWidget {
+  final String icono;
+
+  const _LogroIcono({required this.icono});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 50,
+      height: 50,
+      decoration: BoxDecoration(
+        color: esOscuro(context)
+            ? AppColors.verde.withValues(alpha: 0.18)
+            : const Color(0xFFC9F4D6),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Center(child: insignia3D(icono, size: 28, animar: false)),
+    );
+  }
 }
 
 class _FamaTab extends StatefulWidget {
@@ -1206,6 +1320,7 @@ class _FamaTabState extends State<_FamaTab> {
         for (final l in logros)
           _MetaProgreso(
             nombre: l.nombre,
+            tipo: l.tipo,
             valor: valorDe(l.tipo),
             max: l.meta <= 0 ? 1 : l.meta,
             icono: l.icono,
@@ -1250,14 +1365,6 @@ class _FamaTabState extends State<_FamaTab> {
     if (_cargando) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_insignias.isEmpty) {
-      return const EmptyState(
-        mascota: MascotType.dragito,
-        icon: Icons.emoji_events,
-        message: 'Aún no hay insignias.',
-        hint: 'Completa tareas para empezar a coleccionar.',
-      );
-    }
     final logradas = _insignias.where((d) => d.$4).length;
 
     return ListView(
@@ -1267,12 +1374,23 @@ class _FamaTabState extends State<_FamaTab> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Insignias ($logradas de ${_insignias.length})',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Insignias',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$logradas de ${_insignias.length} conseguidas',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textoSuaveTema(context),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (widget.user.esAdmin)
@@ -1282,38 +1400,64 @@ class _FamaTabState extends State<_FamaTab> {
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.tune_rounded, size: 22),
               ),
-            Trophy3D(size: 26),
+            const Icon(
+              Icons.emoji_events_outlined,
+              color: AppColors.amarilloOscuro,
+              size: 27,
+            ),
             const SizedBox(width: 4),
           ],
         ),
-        const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 0.8,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          children: [
-            for (final d in _insignias)
-              CardBox(
-                margin: EdgeInsets.zero,
-                color: d.$4
-                    ? amarilloFondoTema(context)
-                    : superficieTema(context),
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-                child: InsigniaParche(
+        const SizedBox(height: 12),
+        if (_insignias.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: esOscuro(context)
+                  ? AppColors.superficieOscura
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: esOscuro(context)
+                    ? AppColors.grisMedio.withValues(alpha: 0.3)
+                    : const Color(0xFFD4E7DC),
+                width: 2,
+              ),
+              boxShadow: esOscuro(context)
+                  ? const []
+                  : const [
+                      BoxShadow(color: Color(0xFFD5E5DC), offset: Offset(0, 5)),
+                    ],
+            ),
+            child: Text(
+              'Aún no hay insignias. Completa tareas para empezar a coleccionar.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textoSuaveTema(context),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        else
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 1.65,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              for (final d in _insignias)
+                InsigniaTarjeta(
                   icono: d.$1.icono,
                   nombre: d.$1.nombre,
                   lograda: d.$4,
-                  actual: d.$2,
-                  meta: d.$3,
-                  size: 66,
+                  size: 60,
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+            ],
+          ),
+        const SizedBox(height: 18),
         // ---- Logros en camino (metas editables por el admin) ----
         const Text(
           'Logros en camino',
@@ -1323,15 +1467,36 @@ class _FamaTabState extends State<_FamaTab> {
         for (final (i, m) in _metas.indexed)
           PlayfulEntrance(
             delayMs: i * 90,
-            child: CardBox(
+            child: Container(
               margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: esOscuro(context)
+                    ? AppColors.superficieOscura
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: esOscuro(context)
+                      ? AppColors.grisMedio.withValues(alpha: 0.3)
+                      : const Color(0xFFD4E7DC),
+                  width: 2,
+                ),
+                boxShadow: esOscuro(context)
+                    ? const []
+                    : const [
+                        BoxShadow(
+                          color: Color(0xFFD5E5DC),
+                          offset: Offset(0, 5),
+                        ),
+                      ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      insignia3D(m.icono, size: 24, animar: false),
-                      const SizedBox(width: 8),
+                      _LogroIcono(icono: m.icono),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           m.nombre,
@@ -1350,7 +1515,7 @@ class _FamaTabState extends State<_FamaTab> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   ProgressLine(
                     m.max <= 0 ? 0 : (m.valor / m.max).clamp(0.0, 1.0),
                   ),

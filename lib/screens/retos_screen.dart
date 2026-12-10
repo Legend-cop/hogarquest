@@ -12,8 +12,8 @@ import '../widgets/confetti.dart';
 import '../widgets/contadores.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
+import '../widgets/mascots.dart';
 
 String _formatoFecha(DateTime f) {
   final d = f.day.toString().padLeft(2, '0');
@@ -117,22 +117,31 @@ class _RetosScreenState extends State<RetosScreen> {
                   subtitle: 'Retos de la semana en familia',
                 )
               else
-                const ReferenciaTitulo('RETOS FAMILIARES', 'Mis retos', icono: Icono3DTipo.bandera),
+                ReferenciaTitulo(
+                  'RETOS FAMILIARES',
+                  'Mis retos',
+                  actions: const [
+                    Icon(Icons.flag_outlined, color: AppColors.verde, size: 34),
+                  ],
+                ),
               if (esAdmin) ...[
                 const _RetoDestacado(),
                 const SizedBox(height: 16),
               ],
-              if (retos.isEmpty)
-                _SinRetoCard(esAdmin: esAdmin)
-              else ...[
+              if (retos.isEmpty) ...[
+                if (esAdmin)
+                  const _SinRetoCard(esAdmin: true)
+                else
+                  _RetoVacioInfantil(mascota: mascotaDeUser(user)),
+                if (!esAdmin) ...[
+                  const SizedBox(height: 16),
+                  const _ComoFuncionanRetos(),
+                ],
+              ] else ...[
                 for (final reto in retos)
                   esAdmin
                       ? _RetoCardAdmin(reto: reto, total: total)
-                      : _RetoCardChild(
-                          reto: reto,
-                          total: total,
-                          user: user,
-                        ),
+                      : _RetoCardChild(reto: reto, total: total, user: user),
                 const SizedBox(height: 8),
                 if (esAdmin)
                   DuoButton(
@@ -290,11 +299,19 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
   }
 
   /// Ventana por defecto del frenesí: hoy de 16:00 a 18:00.
-  DateTime get _hoy16 =>
-      DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, 16);
+  DateTime get _hoy16 => DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+    16,
+  );
 
-  DateTime get _hoy18 =>
-      DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, 18);
+  DateTime get _hoy18 => DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+    18,
+  );
 
   /// Elige día + hora de la ventana del frenesí (inicio o fin).
   Future<void> _elegirVentana({required bool esInicio}) async {
@@ -419,8 +436,8 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                 _modo == Reto.modoLluvia
                     ? '🌪 Lluvia (ya hay actividad: no se puede cambiar)'
                     : _modo == Reto.modoFrenesi
-                        ? '🔥 Frenesí (ya hay actividad: no se puede cambiar)'
-                        : 'Normal (clásico: aprueba el admin)',
+                    ? '🔥 Frenesí (ya hay actividad: no se puede cambiar)'
+                    : 'Normal (clásico: aprueba el admin)',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -455,12 +472,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                             d.day,
                             16,
                           );
-                          _ventanaFin ??= DateTime(
-                            d.year,
-                            d.month,
-                            d.day,
-                            18,
-                          );
+                          _ventanaFin ??= DateTime(d.year, d.month, d.day, 18);
                         });
                       },
                     ),
@@ -479,8 +491,8 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                 _modo == Reto.modoLluvia
                     ? 'Día aleatorio de la semana: el primero en cumplirlo ese día gana al instante.'
                     : _modo == Reto.modoFrenesi
-                        ? 'Todos tienen un "su tiempo"; el que lo pierda pierde su slot y otro hijo se lo puede robar.'
-                        : 'Todos lo cumplen y el admin aprueba y da los puntos.',
+                    ? 'Todos tienen un "su tiempo"; el que lo pierda pierde su slot y otro hijo se lo puede robar.'
+                    : 'Todos lo cumplen y el admin aprueba y da los puntos.',
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.35,
@@ -747,21 +759,20 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                   ventanaInicio: _modo == Reto.modoLluvia
                       ? (_ventanaInicio ?? _hoy16)
                       : _modo == Reto.modoFrenesi
-                          ? (_ventanaInicio ?? _hoy16)
-                          : null,
+                      ? (_ventanaInicio ?? _hoy16)
+                      : null,
                   ventanaFin: _modo == Reto.modoLluvia
                       ? (_ventanaFin ?? _hoy18)
                       : _modo == Reto.modoFrenesi
-                          ? (_ventanaFin ?? _hoy18)
-                          : null,
+                      ? (_ventanaFin ?? _hoy18)
+                      : null,
                   multiplicador: _multiplicador,
                 );
               } else {
                 var finEdicion = _fechaFin;
                 if (_modo == Reto.modoLluvia) {
-                  finEdicion = _ventanaFin ??
-                      inicial.ventanaFin ??
-                      DateTime.now();
+                  finEdicion =
+                      _ventanaFin ?? inicial.ventanaFin ?? DateTime.now();
                 }
                 await app.editarReto(
                   inicial.copyWith(
@@ -780,8 +791,9 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     ventanaFin: _modo == Reto.modoNormal
                         ? null
                         : (_ventanaFin ?? _hoy18),
-                    multiplicador:
-                        _modo == Reto.modoFrenesi ? _multiplicador : 1,
+                    multiplicador: _modo == Reto.modoFrenesi
+                        ? _multiplicador
+                        : 1,
                   ),
                 );
               }
@@ -872,18 +884,44 @@ class _RetoDestacado extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       decoration: BoxDecoration(
         color: AppColors.verdeProfundo,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: const Text(
-        '¡Todos sumamos! Completen retos juntos y ganen XP extra.',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-        ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'RETO FAMILIAR DESTACADO',
+            style: TextStyle(
+              color: Color(0xFFB8E7D2),
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.6,
+            ),
+          ),
+          SizedBox(height: 8),
+          Text(
+            '¡Todos sumamos!',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              height: 1.1,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Completen retos juntos y ganen XP extra.',
+            style: TextStyle(
+              color: Color(0xFFD4E5DC),
+              fontSize: 14,
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -975,6 +1013,117 @@ class _SinRetoCard extends StatelessWidget {
   }
 }
 
+class _RetoVacioInfantil extends StatelessWidget {
+  final MascotType mascota;
+  const _RetoVacioInfantil({required this.mascota});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: _BordePunteado(
+      esOscuro(context) ? AppColors.grisMedio : const Color(0xFFD8E1DC),
+    ),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 28),
+      decoration: BoxDecoration(
+        color: superficieTema(context),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          MascotWidget(mascota: mascota, size: 190, flotante: true),
+          const SizedBox(height: 16),
+          Text(
+            'Aún no hay reto esta semana',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+              color: textoTema(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Pídele al administrador que cree un reto familiar.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: textoSuaveTema(context),
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ComoFuncionanRetos extends StatelessWidget {
+  const _ComoFuncionanRetos();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: const Color(0xFFC9F4D6),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '¿Cómo funcionan?',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: textoTema(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Cuando haya un reto, aquí podrás ver el objetivo y el progreso de toda la familia.',
+          style: TextStyle(
+            color: textoTema(context),
+            fontSize: 14,
+            height: 1.4,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _BordePunteado extends CustomPainter {
+  final Color color;
+
+  const _BordePunteado(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(20)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + 7).clamp(0.0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += 12;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BordePunteado oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 /// Cabecera común de las tarjetas de reto: caja icono + título/descripción + pts.
 class _RetoCabecera extends StatelessWidget {
   final Reto reto;
@@ -982,6 +1131,25 @@ class _RetoCabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titulo = reto.titulo.toLowerCase();
+    final icono =
+        titulo.contains('relámp') ||
+            titulo.contains('relamp') ||
+            titulo.contains('torment')
+        ? Icons.bolt_rounded
+        : titulo.contains('cocin')
+        ? Icons.auto_awesome_rounded
+        : titulo.contains('semana') || titulo.contains('excusa')
+        ? Icons.emoji_events_rounded
+        : titulo.contains('limpieza') || titulo.contains('orden')
+        ? Icons.cleaning_services_rounded
+        : titulo.contains('convivencia')
+        ? Icons.groups_rounded
+        : reto.esFrenesi
+        ? Icons.bolt_rounded
+        : reto.esLluvia
+        ? Icons.casino_rounded
+        : Icons.auto_awesome_rounded;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -989,13 +1157,17 @@ class _RetoCabecera extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: amarilloFondoTema(context),
-            borderRadius: BorderRadius.circular(12),
+            color: esOscuro(context)
+                ? AppColors.amarilloFondoOscuro
+                : const Color(0xFFFFF1B8),
+            borderRadius: BorderRadius.circular(15),
           ),
-          child: const Icon(
-            Icons.flag_rounded,
-            size: 26,
-            color: AppColors.amarilloOscuro,
+          child: Icon(
+            icono,
+            size: 27,
+            color: esOscuro(context)
+                ? const Color(0xFFFFD66B)
+                : const Color(0xFF174B3E),
           ),
         ),
         const SizedBox(width: 12),
@@ -1005,16 +1177,20 @@ class _RetoCabecera extends StatelessWidget {
             children: [
               Text(
                 reto.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 reto.descripcion,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   height: 1.35,
                   color: textoSuaveTema(context),
                 ),
@@ -1022,8 +1198,10 @@ class _RetoCabecera extends StatelessWidget {
               if (reto.esLluvia || reto.esFrenesi) ...[
                 const SizedBox(height: 6),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: reto.esLluvia
                         ? azulFondoTema(context)
@@ -1045,11 +1223,11 @@ class _RetoCabecera extends StatelessWidget {
                         child: Text(
                           reto.esLluvia
                               ? (reto.fechaLluvia != null &&
-                                      reto.lluviaActiva(DateTime.now())
-                                  ? '¡Lluvia HOY! Sé el primero'
-                                  : reto.fechaLluvia != null
-                                      ? 'Lluvia el ${_nombreDia(reto.fechaLluvia!)}'
-                                      : 'Lluvia: día aleatorio')
+                                        reto.lluviaActiva(DateTime.now())
+                                    ? '¡Lluvia HOY! Sé el primero'
+                                    : reto.fechaLluvia != null
+                                    ? 'Lluvia el ${_nombreDia(reto.fechaLluvia!)}'
+                                    : 'Lluvia: día aleatorio')
                               : 'Frenesí · su tiempo: ${_formatoFecha(reto.plazoEfectivo)}',
                           style: TextStyle(
                             fontSize: 10.5,
@@ -1069,14 +1247,12 @@ class _RetoCabecera extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Bolt3D(size: 16, animar: false),
-            const SizedBox(width: 3),
             Text(
-              '+${reto.puntos} pts',
+              '+${reto.puntos} XP',
               style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.azul,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: AppColors.verde,
               ),
             ),
           ],
@@ -1090,16 +1266,22 @@ class _RetoCabecera extends StatelessWidget {
 class _ProgresoReto extends StatelessWidget {
   final Reto reto;
   final int total;
+  final bool compacto;
 
-  const _ProgresoReto({required this.reto, required this.total});
+  const _ProgresoReto({
+    required this.reto,
+    required this.total,
+    this.compacto = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final ahora = DateTime.now();
+    final pesoSecundario = esInterfazInfantil(context)
+        ? FontWeight.w700
+        : FontWeight.w600;
     final c = reto.cumplidos.length;
-    final max = reto.esLluvia
-        ? 1
-        : (total > 0 ? total : (c >= 1 ? c : 1));
+    final max = reto.esLluvia ? 1 : (total > 0 ? total : (c >= 1 ? c : 1));
     final valor = reto.ganador != null
         ? 1.0
         : (max == 0 ? 0.0 : (c / max).clamp(0.0, 1.0));
@@ -1107,36 +1289,53 @@ class _ProgresoReto extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                reto.esLluvia
-                    ? '¡Carrera! Solo 1 ganador'
-                    : 'Progreso familiar',
+        if (compacto)
+          Row(
+            children: [
+              Expanded(child: ProgressLine(valor, color: AppColors.verde)),
+              const SizedBox(width: 12),
+              Text(
+                reto.esLluvia ? '1 ganador' : '$c/$max',
                 style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: textoSuaveTema(context),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: textoTema(context),
                 ),
               ),
-            ),
-            Text(
-              reto.esLluvia
-                  ? (reto.ganador != null
-                      ? '🏆 ${_nombreDe(context, reto.ganador!)}'
-                      : 'En carrera')
-                  : '$c/$max',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
-                color: textoTema(context),
+            ],
+          )
+        else ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  reto.esLluvia
+                      ? '¡Carrera! Solo 1 ganador'
+                      : 'Progreso familiar',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: textoSuaveTema(context),
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ProgressLine(valor, color: AppColors.verde),
+              Text(
+                reto.esLluvia
+                    ? (reto.ganador != null
+                          ? '🏆 ${_nombreDe(context, reto.ganador!)}'
+                          : 'En carrera')
+                    : '$c/$max',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  color: textoTema(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ProgressLine(valor, color: AppColors.verde),
+        ],
         if (reto.esFrenesi && reto.robados.isNotEmpty) ...[
           const SizedBox(height: 6),
           Row(
@@ -1162,7 +1361,11 @@ class _ProgresoReto extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.casino_rounded, size: 14, color: textoSuaveTema(context)),
+              Icon(
+                Icons.casino_rounded,
+                size: 14,
+                color: textoSuaveTema(context),
+              ),
               const SizedBox(width: 4),
               Text(
                 reto.lluviaActiva(ahora)
@@ -1170,7 +1373,7 @@ class _ProgresoReto extends StatelessWidget {
                     : 'La lluvia es el ${_nombreDia(reto.fechaLluvia!)}',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: pesoSecundario,
                   color: textoSuaveTema(context),
                 ),
               ),
@@ -1181,13 +1384,17 @@ class _ProgresoReto extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.timer_outlined, size: 14, color: textoSuaveTema(context)),
+              Icon(
+                Icons.timer_outlined,
+                size: 14,
+                color: textoSuaveTema(context),
+              ),
               const SizedBox(width: 4),
               Text(
                 'Su tiempo vence el ${_formatoFecha(reto.plazoEfectivo)}',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: pesoSecundario,
                   color: textoSuaveTema(context),
                 ),
               ),
@@ -1204,7 +1411,7 @@ class _ProgresoReto extends StatelessWidget {
                 'Vence el ${_formatoFecha(reto.fechaFin!)}',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: pesoSecundario,
                   color: textoSuaveTema(context),
                 ),
               ),
@@ -1319,34 +1526,41 @@ class _RetoCardAdmin extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: _RetoCabecera(reto: reto)),
-              Column(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.edit,
-                      color: AppColors.azul,
-                      size: 20,
-                    ),
-                    tooltip: 'Editar reto',
-                    onPressed: () => showDialog(
+              PopupMenuButton<String>(
+                tooltip: 'Acciones del reto',
+                onSelected: (accion) {
+                  if (accion == 'editar') {
+                    showDialog(
                       context: context,
                       builder: (_) => _NuevoRetoDialog(inicial: reto),
-                    ),
+                    );
+                  } else if (accion == 'eliminar') {
+                    _confirmarEliminar(context, reto);
+                  } else if (accion == 'finalizar') {
+                    lanzarConfeti(context);
+                    unawaited(CelebrationService.instance.success());
+                    app.aprobarReto(reto);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'editar',
+                    child: Text('Editar reto'),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AppColors.rojo,
-                      size: 20,
+                  if (total == 0 || reto.cumplidos.length < total)
+                    const PopupMenuItem(
+                      value: 'finalizar',
+                      child: Text('Finalizar ahora'),
                     ),
-                    tooltip: 'Eliminar reto',
-                    onPressed: () => _confirmarEliminar(context, reto),
+                  const PopupMenuItem(
+                    value: 'eliminar',
+                    child: Text('Eliminar reto'),
                   ),
                 ],
               ),
             ],
           ),
-          _ProgresoReto(reto: reto, total: total),
+          _ProgresoReto(reto: reto, total: total, compacto: true),
           if (reto.esFrenesi && reto.ventanaFin != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -1459,31 +1673,74 @@ class _RetoCardAdmin extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 10),
-          if (reto.finalizado)
-            Center(
-              child: Text(
-                'Reto finalizado',
-                style: TextStyle(color: textoSuaveTema(context), fontSize: 12),
+          if (reto.finalizado) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: verdeFondoTema(context),
+                borderRadius: BorderRadius.circular(14),
               ),
-            )
-          else
-            Center(
-              child: TextButton.icon(
-                onPressed: () {
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_rounded, color: AppColors.verde),
+                  SizedBox(width: 8),
+                  Text(
+                    'Premio reclamado',
+                    style: TextStyle(
+                      color: AppColors.verde,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (total > 0 && reto.cumplidos.length >= total) ...[
+            const SizedBox(height: 10),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
                   lanzarConfeti(context);
                   unawaited(CelebrationService.instance.success());
                   app.aprobarReto(reto);
                 },
-                icon: const Icon(Icons.check_circle, color: AppColors.verde),
-                label: Text(
-                  reto.cumplidos.isEmpty
-                      ? 'Finalizar reto'
-                      : 'Finalizar y dar puntos',
-                  style: const TextStyle(color: AppColors.verde),
+                child: Container(
+                  width: double.infinity,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.verde,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: AppColors.verdeOscuro,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.card_giftcard_rounded, color: Colors.white),
+                      SizedBox(width: 8),
+                      Text(
+                        'Reclamar premio',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -1536,9 +1793,7 @@ class _RetoCardChild extends StatelessWidget {
     // Slots vencidos sin cumplir de otros hijos (frenesí): se pueden robar
     // cuando YA pasó "su tiempo" (el vencido = sin info de ventana).
     final robables = <User>[];
-    if (reto.esFrenesi &&
-        reto.vigente &&
-        ahora.isAfter(reto.plazoEfectivo)) {
+    if (reto.esFrenesi && reto.vigente && ahora.isAfter(reto.plazoEfectivo)) {
       for (final u in app.listaUsuarios) {
         if (u.id == null ||
             u.id == user.id ||

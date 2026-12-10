@@ -1805,8 +1805,8 @@ class DatabaseHelper {
     return null;
   }
 
-  Future<Map<String, dynamic>?> loginWithGoogle(String idToken) async {
-    final result = await _client.googleLogin(idToken);
+  Future<Map<String, dynamic>?> loginWithFirebaseToken(String idToken) async {
+    final result = await _client.firebaseLogin(idToken);
     if (result == null || result['ok'] != true || result['user'] is! Map) {
       return result;
     }
@@ -1814,7 +1814,14 @@ class DatabaseHelper {
     return result;
   }
 
-  Future<Map<String, dynamic>?> createFamilyWithGoogle({
+  Future<Map<String, dynamic>?> registerAccount({
+    required String idToken,
+    required String userName,
+    required String role,
+  }) =>
+      _client.registerAccount(idToken: idToken, userName: userName, role: role);
+
+  Future<Map<String, dynamic>?> createFamilyWithFirebaseToken({
     required String idToken,
     required String userName,
     required String familyName,

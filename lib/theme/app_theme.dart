@@ -69,9 +69,27 @@ class AppColors {
   static const azulFondoOscuro = Color(0xFF0B3B52);
 }
 
+class HqTypographyTheme extends ThemeExtension<HqTypographyTheme> {
+  final bool interfazInfantil;
+
+  const HqTypographyTheme({this.interfazInfantil = false});
+
+  @override
+  HqTypographyTheme copyWith({bool? interfazInfantil}) => HqTypographyTheme(
+    interfazInfantil: interfazInfantil ?? this.interfazInfantil,
+  );
+
+  @override
+  HqTypographyTheme lerp(covariant HqTypographyTheme? other, double t) =>
+      other == null || t < 0.5 ? this : other;
+}
+
 /// ¿El tema activo es oscuro?
 bool esOscuro(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
+
+bool esInterfazInfantil(BuildContext context) =>
+    Theme.of(context).extension<HqTypographyTheme>()?.interfazInfantil ?? false;
 
 /// Color de texto principal según el tema activo (blanco en oscuro).
 Color textoTema(BuildContext context) =>
@@ -138,23 +156,35 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     final texto = isDark ? Colors.white : AppColors.grisOscuro;
     final suave = isDark ? Colors.white70 : AppColors.grisMedio;
-    // Nunito de verdad: se aplica a TODO el TextTheme de la app.
-    final nunito = GoogleFonts.nunitoTextTheme(
-      ThemeData(brightness: brightness).textTheme,
+    final baseTextTheme = ThemeData(brightness: brightness).textTheme;
+    final figtree = GoogleFonts.figtreeTextTheme(
+      baseTextTheme,
     ).apply(bodyColor: texto, displayColor: texto);
+    final outfit = GoogleFonts.outfitTextTheme(
+      baseTextTheme,
+    ).apply(bodyColor: texto, displayColor: texto);
+    final appTextTheme = figtree.copyWith(
+      displayLarge: outfit.displayLarge,
+      displayMedium: outfit.displayMedium,
+      displaySmall: outfit.displaySmall,
+      headlineLarge: outfit.headlineLarge,
+      headlineMedium: outfit.headlineMedium,
+      headlineSmall: outfit.headlineSmall,
+      titleLarge: outfit.titleLarge,
+    );
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: isDark ? AppColors.fondoOscuro : AppColors.fondo,
-      textTheme: nunito,
+      textTheme: appTextTheme,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         backgroundColor: isDark ? AppColors.fondoOscuro : AppColors.fondo,
         foregroundColor: texto,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.nunito(
+        titleTextStyle: GoogleFonts.figtree(
           color: texto,
           fontWeight: FontWeight.w800,
           fontSize: 18,
@@ -286,7 +316,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? AppColors.superficieOscura : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        titleTextStyle: GoogleFonts.nunito(
+        titleTextStyle: GoogleFonts.figtree(
           color: texto,
           fontSize: 20,
           fontWeight: FontWeight.w800,
@@ -297,7 +327,7 @@ class AppTheme {
         backgroundColor: isDark
             ? AppColors.superficieOscura
             : AppColors.grisOscuro,
-        contentTextStyle: GoogleFonts.nunito(
+        contentTextStyle: GoogleFonts.figtree(
           color: Colors.white,
           fontWeight: FontWeight.w600,
         ),

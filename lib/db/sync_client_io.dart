@@ -144,8 +144,18 @@ class SyncClient {
     return null;
   }
 
-  Future<Map<String, dynamic>?> googleLogin(String idToken) =>
+  Future<Map<String, dynamic>?> firebaseLogin(String idToken) =>
       _postAuth('/api/auth/google/login', {'idToken': idToken});
+
+  Future<Map<String, dynamic>?> registerAccount({
+    required String idToken,
+    required String userName,
+    required String role,
+  }) => _postAuth('/api/auth/register', {
+    'idToken': idToken,
+    'userName': userName,
+    'role': role,
+  });
 
   Future<Map<String, dynamic>?> createFamily({
     required String idToken,

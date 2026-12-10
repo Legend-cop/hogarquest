@@ -14,6 +14,7 @@ import '../widgets/confetti.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hq_design.dart';
+import '../widgets/hq_logo.dart';
 import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
 import '../widgets/mascots.dart';
@@ -24,6 +25,7 @@ import '../models/task.dart';
 import '../models/assignment.dart';
 import '../models/reto.dart';
 import '../models/user.dart';
+import 'navegacion_principal.dart' show ControlPestanas;
 import 'retos_screen.dart' show RetosAdminInline;
 
 class TareasScreen extends StatefulWidget {
@@ -141,10 +143,31 @@ class _TareasScreenState extends State<TareasScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: const ReferenciaTitulo(
+          child: ReferenciaTitulo(
             'SOLO TUS ENCARGOS',
             'Mis tareas',
-            icono: Icono3DTipo.check,
+            actions: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: amarilloFondoTema(context),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '${_misTareas.where((t) => !t.$2.aprobada).length} pendientes',
+                  style: TextStyle(
+                    color: esOscuro(context)
+                        ? AppColors.amarilloPastel
+                        : const Color(0xFF493617),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         Padding(
@@ -178,6 +201,193 @@ class _TareasScreenState extends State<TareasScreen> {
   }
 }
 
+class _AdminApprovalQueue extends StatefulWidget {
+  final List<(Task, Assignment, User)> approvals;
+  final Future<void> Function() onRefresh;
+
+  const _AdminApprovalQueue({required this.approvals, required this.onRefresh});
+
+  @override
+  State<_AdminApprovalQueue> createState() => _AdminApprovalQueueState();
+}
+
+class _AdminApprovalQueueState extends State<_AdminApprovalQueue> {
+  final Set<int> _procesando = {};
+
+  Future<void> _resolver(
+    (Task, Assignment, User) approval, {
+    required bool aprobar,
+  }) async {
+    final id = approval.$2.id;
+    if (id == null || !_procesando.add(id)) return;
+    setState(() {});
+
+    try {
+      final app = context.read<AppProvider>();
+      if (aprobar) {
+        await app.aprobarAsignacion(id);
+        if (!mounted) return;
+        lanzarConfeti(context);
+        unawaited(CelebrationService.instance.success());
+      } else {
+        await app.rechazarAsignacion(id);
+      }
+    } catch (error) {
+      debugPrint('No se pudo resolver la aprobación $id: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              aprobar
+                  ? 'No se pudo aprobar la tarea. Inténtalo de nuevo.'
+                  : 'No se pudo rechazar la tarea. Inténtalo de nuevo.',
+            ),
+          ),
+        );
+      }
+      if (mounted) setState(() => _procesando.remove(id));
+      return;
+    }
+
+    try {
+      await widget.onRefresh();
+    } catch (error) {
+      debugPrint('No se pudo actualizar la lista de aprobaciones: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'La respuesta se guardó, pero no se pudo actualizar la lista.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _procesando.remove(id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.approvals.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 32),
+            EmptyState(
+              mascota: MascotType.nubecita,
+              icon: Icons.task_alt_rounded,
+              message: 'No hay tareas por aprobar',
+              hint: 'Las tareas completadas por los niños aparecerán aquí.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: widget.onRefresh,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        itemCount: widget.approvals.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Pendientes de aprobación',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${widget.approvals.length}',
+                    style: const TextStyle(
+                      color: AppColors.verde,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final approval = widget.approvals[index - 1];
+          final (task, assignment, child) = approval;
+          final id = assignment.id!;
+          final procesando = _procesando.contains(id);
+          return DuoCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: verdeFondoTema(context),
+                child: Text(
+                  child.nombre.characters.first.toUpperCase(),
+                  style: TextStyle(
+                    color: esOscuro(context)
+                        ? AppColors.verde
+                        : AppColors.verdeOscuro,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              title: Text(
+                task.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${child.nombre} · +${task.puntos} pts',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: procesando
+                  ? const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Padding(
+                        padding: EdgeInsets.all(10),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.rojo,
+                          ),
+                          tooltip: 'Rechazar',
+                          onPressed: () => _resolver(approval, aprobar: false),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.verde,
+                          ),
+                          tooltip: 'Aprobar',
+                          onPressed: () => _resolver(approval, aprobar: true),
+                        ),
+                      ],
+                    ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _AdminTasksList extends StatefulWidget {
   final List<Task> tareas;
 
@@ -198,13 +408,13 @@ class _AdminTasksList extends StatefulWidget {
 class _AdminTasksListState extends State<_AdminTasksList> {
   Map<int, List<User>> _asignados = {};
   List<TareaCatalogo> _catalogo = [];
-  Map<int, DateTime> _porAprobar = {};
+  List<(Task, Assignment, User)> _aprobaciones = [];
   Set<int> _sinCompletar = {};
   List<User> _integrantes = [];
   int _semanaOffset = 0;
   int? _diaSel;
   int? _miembroId;
-  int _segmento = 0;
+  late int _segmento;
   bool _cargando = true;
 
   /// Panel lateral del Libro de Tareas abierto (pantallas >= 700). Sin
@@ -224,11 +434,21 @@ class _AdminTasksListState extends State<_AdminTasksList> {
   @override
   void initState() {
     super.initState();
+    _segmento = ControlPestanas.segmentoTareasAdmin.value;
+    ControlPestanas.segmentoTareasAdmin.addListener(_onSegmentoTareasChange);
     _cargar();
+  }
+
+  void _onSegmentoTareasChange() {
+    final segmento = ControlPestanas.segmentoTareasAdmin.value;
+    if (mounted && segmento != _segmento) {
+      setState(() => _segmento = segmento);
+    }
   }
 
   @override
   void dispose() {
+    ControlPestanas.segmentoTareasAdmin.removeListener(_onSegmentoTareasChange);
     _libroRev.dispose();
     super.dispose();
   }
@@ -244,29 +464,24 @@ class _AdminTasksListState extends State<_AdminTasksList> {
     ]);
     if (!mounted) return;
     final porAprobar = results[2] as List<(Task, Assignment, User)>;
+    final integrantes = (results[3] as List<User>)
+        .where((integrante) => !integrante.esAdmin)
+        .toList();
     setState(() {
       _asignados = results[0] as Map<int, List<User>>;
       _catalogo = results[1] as List<TareaCatalogo>;
-      _porAprobar = {
-        for (final (_, a, _) in porAprobar)
-          a.tareaId: a.fechaCompletada ?? a.fechaAsignada ?? DateTime.now(),
-      };
-      _integrantes = results[3] as List<User>;
+      _aprobaciones = porAprobar;
+      _integrantes = integrantes;
+      if (_miembroId == null && integrantes.isNotEmpty) {
+        _miembroId = integrantes.first.id;
+      } else if (_miembroId != null &&
+          !integrantes.any((integrante) => integrante.id == _miembroId)) {
+        _miembroId = integrantes.isEmpty ? null : integrantes.first.id;
+      }
       _sinCompletar = results[4] as Set<int>;
       _cargando = false;
     });
     _libroRev.value++;
-  }
-
-  /// Ids de tareas con una asignación completada pero sin aprobar, acotadas
-  /// a la semana visible (evita que semanas futuras marquen "pendiente").
-  Set<int> get _pendientes {
-    final inicio = _inicioSemana;
-    final fin = inicio.add(const Duration(days: 7));
-    return _porAprobar.entries
-        .where((e) => !e.value.isBefore(inicio) && e.value.isBefore(fin))
-        .map((e) => e.key)
-        .toSet();
   }
 
   Future<void> _recargar() async {
@@ -384,6 +599,146 @@ class _AdminTasksListState extends State<_AdminTasksList> {
     return primera.length > 10 ? '${primera.substring(0, 10)}…' : primera;
   }
 
+  Widget _selectorIntegrante(User integrante) {
+    final seleccionado = _miembroId == integrante.id;
+    final color = UserAvatar.colorDe(integrante);
+    final iniciales = UserAvatar.iniciales(integrante.nombre);
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: () => setState(() => _miembroId = integrante.id),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+          decoration: BoxDecoration(
+            color: seleccionado
+                ? (esOscuro(context)
+                      ? AppColors.verde.withValues(alpha: 0.24)
+                      : const Color(0xFFC9F7D0))
+                : superficieTema(context),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: seleccionado
+                  ? AppColors.verde
+                  : (esOscuro(context)
+                        ? Colors.white24
+                        : const Color(0xFFD4E5DA)),
+              width: seleccionado ? 2 : 1.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Color.alphaBlend(
+                    color.withValues(alpha: 0.14),
+                    superficieTema(context),
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: esOscuro(context) ? Colors.white24 : Colors.white,
+                    width: 3,
+                  ),
+                ),
+                child: Text(
+                  iniciales,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _nombreCorto(integrante.nombre),
+                style: TextStyle(
+                  color: seleccionado
+                      ? AppColors.verdeOscuro
+                      : textoTema(context),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectorTodos() {
+    final seleccionado = _miembroId == null;
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: () => setState(() => _miembroId = null),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: seleccionado
+                ? (esOscuro(context)
+                      ? AppColors.verde.withValues(alpha: 0.24)
+                      : const Color(0xFFC9F7D0))
+                : superficieTema(context),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: seleccionado
+                  ? AppColors.verde
+                  : (esOscuro(context)
+                        ? Colors.white24
+                        : const Color(0xFFD4E5DA)),
+              width: seleccionado ? 2 : 1.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.groups_rounded,
+                size: 20,
+                color: seleccionado
+                    ? AppColors.verdeOscuro
+                    : textoTema(context),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'Todos',
+                style: TextStyle(
+                  color: seleccionado
+                      ? AppColors.verdeOscuro
+                      : textoTema(context),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Task> _filtrarPorIntegrante(Iterable<Task> tareas) {
+    final integranteId = _miembroId;
+    if (integranteId == null) return tareas.toList();
+    return tareas
+        .where(
+          (tarea) => (_asignados[tarea.id] ?? const <User>[]).any(
+            (integrante) => integrante.id == integranteId,
+          ),
+        )
+        .toList();
+  }
+
   /// Tareas visibles para la fecha seleccionada.
   List<Task> _tareasDelDia(DateTime fecha) {
     final clave = _claveDeFecha(fecha);
@@ -470,6 +825,56 @@ class _AdminTasksListState extends State<_AdminTasksList> {
     HapticsService.seleccion();
     _snack('Asignación actualizada');
     await _recargar();
+  }
+
+  Future<void> _aprobarEntrega(Task tarea) async {
+    final pendientes = _aprobaciones
+        .where(
+          (item) =>
+              item.$1.id == tarea.id &&
+              (_miembroId == null || item.$3.id == _miembroId),
+        )
+        .toList();
+    if (pendientes.isEmpty) {
+      _snack('No hay entregas pendientes de esta tarea para aprobar.');
+      return;
+    }
+
+    final seleccionada = pendientes.length == 1
+        ? pendientes.single
+        : await showDialog<(Task, Assignment, User)>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: Text('Aprobar "${tarea.titulo}"'),
+              children: [
+                for (final entrega in pendientes)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, entrega),
+                    child: Text(
+                      '${entrega.$3.nombre} · +${entrega.$1.puntos} XP',
+                    ),
+                  ),
+              ],
+            ),
+          );
+    if (seleccionada == null || !mounted) return;
+
+    final id = seleccionada.$2.id;
+    if (id == null) {
+      _snack('No se pudo identificar la entrega para aprobarla.');
+      return;
+    }
+    try {
+      await context.read<AppProvider>().aprobarAsignacion(id);
+      if (!mounted) return;
+      lanzarConfeti(context);
+      unawaited(CelebrationService.instance.success());
+      _snack('Tarea aprobada para ${seleccionada.$3.nombre}.');
+      await _recargar();
+    } catch (error) {
+      debugPrint('No se pudo aprobar la entrega $id: $error');
+      if (mounted) _snack('No se pudo aprobar la tarea. Inténtalo de nuevo.');
+    }
   }
 
   Future<void> _editarTarea(Task tarea) async {
@@ -715,6 +1120,13 @@ class _AdminTasksListState extends State<_AdminTasksList> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: esOscuro(context)
+          ? AppColors.superficieOscura
+          : const Color(0xFFF0F7F2),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      clipBehavior: Clip.antiAlias,
       // El builder de la ruta modal se ejecuta una sola vez: sin este
       // ValueListenableBuilder el sheet conservaría la lista del catálogo
       // capturada al abrir y no mostraría los cambios hasta reabrirlo.
@@ -726,14 +1138,14 @@ class _AdminTasksListState extends State<_AdminTasksList> {
             catalogo: _catalogo,
             onChanged: _recargar,
             onNuevo: _nuevaEntradaCatalogo,
-            onUsar: (c) =>
-                _usarEntradaCatalogo(c, dia: _claveDeFecha(_fechas[_indiceSel])),
+            onUsar: (c) => _usarEntradaCatalogo(
+              c,
+              dia: _claveDeFecha(_fechas[_indiceSel]),
+            ),
             diasInternos: true,
             letrasDia: _letrasDia,
-            onSoltarEnDia: (c, i) => _usarEntradaCatalogo(
-              c,
-              dia: _claveDeFecha(_fechas[i]),
-            ),
+            onSoltarEnDia: (c, i) =>
+                _usarEntradaCatalogo(c, dia: _claveDeFecha(_fechas[i])),
           ),
         ),
       ),
@@ -811,22 +1223,18 @@ class _AdminTasksListState extends State<_AdminTasksList> {
 
   @override
   Widget build(BuildContext context) {
-    final activas = widget.tareas.where((t) => t.activa).toList();
+    final puntosActuales = context.select<AppProvider, int>(
+      (app) => app.usuarioActual?.puntosTotales ?? 0,
+    );
+    final activas = _filtrarPorIntegrante(widget.tareas.where((t) => t.activa));
     final sinDia = activas.where((t) => t.dia.isEmpty).toList();
-    final inactivas = widget.tareas.where((t) => !t.activa).toList();
+    final inactivas = _filtrarPorIntegrante(
+      widget.tareas.where((t) => !t.activa),
+    );
 
     final fechas = _fechas;
     final fechaSel = fechas[_indiceSel];
-    var delDia = _tareasDelDia(fechaSel);
-    if (_miembroId != null) {
-      delDia = delDia
-          .where(
-            (t) => (_asignados[t.id] ?? const <User>[]).any(
-              (u) => u.id == _miembroId,
-            ),
-          )
-          .toList();
-    }
+    final delDia = _filtrarPorIntegrante(_tareasDelDia(fechaSel));
 
     final anchoPanel = MediaQuery.sizeOf(context).width;
     final libroLateral = _libroAbierto && anchoPanel >= 700;
@@ -837,259 +1245,483 @@ class _AdminTasksListState extends State<_AdminTasksList> {
           Padding(
             padding: EdgeInsets.only(right: libroLateral ? 380 : 0),
             child: _cargando
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _recargar,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                    child: ReferenciaTitulo(
-                      'ORGANIZA Y CONQUISTA',
-                      'Mis tareas',
-                      icono: Icono3DTipo.check,
-                      actions: [
-                        IconButton(
-                          icon: const Icon(Icons.menu_book_outlined),
-                          tooltip: 'Libro de Tareas',
-                          onPressed: _abrirLibro,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.settings_outlined),
-                          tooltip: 'Castigos automáticos',
-                          onPressed: _ajustesCastigos,
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.verde,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: IconButton(
-                            icon: const Icon(
-                              Icons.add,
-                              color: Colors.white,
-                            ),
-                            tooltip: 'Nueva tarea',
-                            onPressed: _nuevaTarea,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    child: PillSegment(
-                      index: _segmento,
-                      onChanged: (i) => setState(() => _segmento = i),
-                      items: const [
-                        (icon: Icons.calendar_today, label: 'Tareas'),
-                        (
-                          icon: Icons.check_circle_outline,
-                          label: 'Mis tareas',
-                        ),
-                        (icon: Icons.flag_outlined, label: 'Retos'),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: _segmento == 2
-                        ? const RetosAdminInline()
-                        : _segmento == 1
-                            ? _MisTareasAdmin(
-                                misTareas: widget.misTareas,
-                                refrescar: widget.onRefresh,
-                              )
-                            : ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: _recargar,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                          child: Row(
                             children: [
-                  // Paginador de semanas estilo referencia.
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.chevron_left),
-                        tooltip: 'Semana anterior',
-                        onPressed: () => setState(() => _semanaOffset -= 1),
-                      ),
-                      Flexible(
-                        child: Text(
-                          'Semana $_semanaIso · $_rangoFechas',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.chevron_right),
-                        tooltip: 'Semana siguiente',
-                        onPressed: () => setState(() => _semanaOffset += 1),
-                      ),
-                    ],
-                  ),
-                  // Filtro por integrante (carrusel horizontal).
-                  if (_integrantes.isNotEmpty)
-                    SizedBox(
-                      height: 40,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Todos'),
-                            selected: _miembroId == null,
-                            onSelected: (_) =>
-                                setState(() => _miembroId = null),
-                          ),
-                          for (final u in _integrantes) ...[
-                            const SizedBox(width: 8),
-                            ChoiceChip(
-                              avatar: UserAvatar(user: u, radius: 10),
-                              label: Text(_nombreCorto(u.nombre)),
-                              selected: _miembroId == u.id,
-                              onSelected: (_) =>
-                                  setState(() => _miembroId = u.id),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  // Rejilla de 7 días (letras) estilo referencia. Cada chip
-                  // acepta tarjetas arrastradas desde el Libro de Tareas.
-                  Row(
-                    children: [
-                      for (var i = 0; i < 7; i++)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: DragTarget<TareaCatalogo>(
-                              onWillAcceptWithDetails: (_) => true,
-                              onAcceptWithDetails: (d) =>
-                                  _usarEntradaCatalogo(
-                                d.data,
-                                dia: _claveDeFecha(_fechas[i]),
+                              const HqLogo(size: 40),
+                              const SizedBox(width: 10),
+                              Text(
+                                'HogarQuest',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: textoTema(context),
+                                ),
                               ),
-                              builder: (context, candidatos, rechazados) {
-                                final sobre = candidatos.isNotEmpty;
-                                return ChoiceChip(
-                                  label: Text(_letrasDia[i]),
-                                  selected: i == _indiceSel,
-                                  side: BorderSide(
-                                    color: sobre
-                                        ? AppColors.verde
-                                        : Colors.transparent,
-                                    width: 2,
+                              const SizedBox(width: 4),
+                              const Text('✨', style: TextStyle(fontSize: 16)),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: esOscuro(context)
+                                      ? AppColors.amarilloFondoOscuro
+                                      : const Color(0xFFFFF8D8),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: esOscuro(context)
+                                        ? AppColors.amarilloOscuro
+                                        : const Color(0xFFF5DE8A),
                                   ),
-                                  onSelected: (_) =>
-                                      setState(() => _diaSel = i),
-                                );
-                              },
-                            ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.bolt_rounded,
+                                      color: AppColors.amarillo,
+                                      size: 17,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$puntosActuales XP',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.amarilloOscuro,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Sección del día seleccionado.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _tituloDia(fechaSel),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                        const SizedBox(height: 18),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                          child: ReferenciaTitulo(
+                            _segmento == 3
+                                ? 'REVISA Y APRUEBA'
+                                : 'ORGANIZA Y CONQUISTA',
+                            _segmento == 3 ? 'Aprobaciones' : 'Mis tareas',
+                            actions: [
+                              PopupMenuButton<String>(
+                                tooltip: 'Más opciones',
+                                onSelected: (value) {
+                                  switch (value) {
+                                    case 'library':
+                                      _abrirLibro();
+                                    case 'penalties':
+                                      _ajustesCastigos();
+                                    case 'personal':
+                                      setState(() => _segmento = 1);
+                                    case 'approvals':
+                                      setState(() => _segmento = 3);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'personal',
+                                    child: Text('Mis tareas'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'approvals',
+                                    child: Text(
+                                      'Aprobaciones (${_aprobaciones.length})',
+                                    ),
+                                  ),
+                                  const PopupMenuDivider(),
+                                  const PopupMenuItem(
+                                    value: 'library',
+                                    child: Text('Libro de Tareas'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'penalties',
+                                    child: Text('Castigos automáticos'),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.verde,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.add,
+                                    color: Colors.white,
+                                  ),
+                                  tooltip: 'Nueva tarea',
+                                  onPressed: _nuevaTarea,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      Text(
-                        '${delDia.length} ${delDia.length == 1 ? 'tarea' : 'tareas'}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: textoSuaveTema(context),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          child: PillSegment(
+                            index: _segmento == 2 ? 1 : 0,
+                            onChanged: (i) =>
+                                setState(() => _segmento = i == 1 ? 2 : 0),
+                            items: const [
+                              (icon: Icons.calendar_today, label: 'Tareas'),
+                              (icon: Icons.flag_outlined, label: 'Retos'),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        Expanded(
+                          child: _segmento == 3
+                              ? _AdminApprovalQueue(
+                                  approvals: _aprobaciones,
+                                  onRefresh: _recargar,
+                                )
+                              : _segmento == 2
+                              ? const RetosAdminInline()
+                              : _segmento == 1
+                              ? _MisTareasAdmin(
+                                  misTareas: widget.misTareas,
+                                  refrescar: widget.onRefresh,
+                                )
+                              : ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    12,
+                                    20,
+                                    20,
+                                  ),
+                                  children: [
+                                    // Paginador de semanas estilo referencia.
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        _WeekArrowButton(
+                                          icon: Icons.chevron_left_rounded,
+                                          tooltip: 'Semana anterior',
+                                          onPressed: () => setState(
+                                            () => _semanaOffset -= 1,
+                                          ),
+                                        ),
+                                        Column(
+                                          children: [
+                                            Text(
+                                              'Semana $_semanaIso',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                            Text(
+                                              _rangoFechas,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: textoSuaveTema(context),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        _WeekArrowButton(
+                                          icon: Icons.chevron_right_rounded,
+                                          tooltip: 'Semana siguiente',
+                                          onPressed: () => setState(
+                                            () => _semanaOffset += 1,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // Filtro de integrantes como carrusel; "Todos"
+                                    // permite volver a ver las tareas de la familia.
+                                    SizedBox(
+                                      height: 58,
+                                      child: ListView(
+                                        padding: EdgeInsets.zero,
+                                        scrollDirection: Axis.horizontal,
+                                        children: [
+                                          for (final integrante in _integrantes)
+                                            _selectorIntegrante(integrante),
+                                          _selectorTodos(),
+                                          if (_integrantes.isEmpty)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 10,
+                                              ),
+                                              child: Center(
+                                                child: Text(
+                                                  'No hay integrantes para filtrar',
+                                                  style: TextStyle(
+                                                    color: textoSuaveTema(
+                                                      context,
+                                                    ),
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    // Rejilla de 7 días (letras) estilo referencia. Cada chip
+                                    // acepta tarjetas arrastradas desde el Libro de Tareas.
+                                    Row(
+                                      children: [
+                                        for (var i = 0; i < 7; i++)
+                                          Expanded(
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(2),
+                                              child: DragTarget<TareaCatalogo>(
+                                                onWillAcceptWithDetails: (_) =>
+                                                    true,
+                                                onAcceptWithDetails: (d) =>
+                                                    _usarEntradaCatalogo(
+                                                      d.data,
+                                                      dia: _claveDeFecha(
+                                                        _fechas[i],
+                                                      ),
+                                                    ),
+                                                builder:
+                                                    (
+                                                      context,
+                                                      candidatos,
+                                                      rechazados,
+                                                    ) {
+                                                      final sobre =
+                                                          candidatos.isNotEmpty;
+                                                      final seleccionado =
+                                                          i == _indiceSel;
+                                                      final colorBorde =
+                                                          sobre || seleccionado
+                                                          ? AppColors.verde
+                                                          : const Color(
+                                                              0xFFD4E5DA,
+                                                            );
+                                                      return GestureDetector(
+                                                        onTap: () => setState(
+                                                          () => _diaSel = i,
+                                                        ),
+                                                        child: AnimatedContainer(
+                                                          duration:
+                                                              const Duration(
+                                                                milliseconds:
+                                                                    150,
+                                                              ),
+                                                          height: 68,
+                                                          decoration: BoxDecoration(
+                                                            color: seleccionado
+                                                                ? AppColors
+                                                                      .verde
+                                                                : superficieTema(
+                                                                    context,
+                                                                  ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  14,
+                                                                ),
+                                                            border: Border.all(
+                                                              color: colorBorde,
+                                                              width:
+                                                                  seleccionado
+                                                                  ? 2
+                                                                  : 1.5,
+                                                            ),
+                                                            boxShadow:
+                                                                seleccionado
+                                                                ? [
+                                                                    const BoxShadow(
+                                                                      color: Color(
+                                                                        0xFF059669,
+                                                                      ),
+                                                                      offset:
+                                                                          Offset(
+                                                                            0,
+                                                                            3,
+                                                                          ),
+                                                                    ),
+                                                                  ]
+                                                                : null,
+                                                          ),
+                                                          child: Column(
+                                                            mainAxisAlignment:
+                                                                MainAxisAlignment
+                                                                    .center,
+                                                            children: [
+                                                              Text(
+                                                                _letrasDia[i],
+                                                                style: TextStyle(
+                                                                  color:
+                                                                      seleccionado
+                                                                      ? Colors
+                                                                            .white
+                                                                      : const Color(
+                                                                          0xFF526B63,
+                                                                        ),
+                                                                  fontSize: 13,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                height: 2,
+                                                              ),
+                                                              Text(
+                                                                '${_fechas[i].day}',
+                                                                style: TextStyle(
+                                                                  color:
+                                                                      seleccionado
+                                                                      ? Colors
+                                                                            .white
+                                                                      : const Color(
+                                                                          0xFF526B63,
+                                                                        ),
+                                                                  fontSize: 18,
+                                                                  height: 1,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    // Sección del día seleccionado.
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _tituloDia(fechaSel),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${delDia.length} ${delDia.length == 1 ? 'tarea' : 'tareas'}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                            color: textoSuaveTema(context),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    if (activas.isEmpty)
+                                      const EmptyState(
+                                        mascota: MascotType.robito,
+                                        icon: Icons.calendar_view_week_outlined,
+                                        message: 'Aún no hay tareas activas.',
+                                        hint:
+                                            'Crea una tarea con su día para planificar la '
+                                            'semana.',
+                                      )
+                                    else if (delDia.isEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
+                                        child: Text(
+                                          'Sin tareas para este día.',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: textoSuaveTema(context),
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      for (final (i, t) in delDia.indexed)
+                                        PlayfulEntrance(
+                                          delayMs: (i * 70).clamp(0, 560),
+                                          child: _AdminTareaFila(
+                                            tarea: t,
+                                            asignados:
+                                                _asignados[t.id] ?? const [],
+                                            vencida: _vencida(t, fechaSel),
+                                            aprobaciones: _aprobaciones
+                                                .where(
+                                                  (item) =>
+                                                      item.$1.id == t.id &&
+                                                      (_miembroId == null ||
+                                                          item.$3.id ==
+                                                              _miembroId),
+                                                )
+                                                .toList(),
+                                            onAsignar: () => _asignarDialogo(t),
+                                            onAprobar: () => _aprobarEntrega(t),
+                                            onEditar: () => _editarTarea(t),
+                                            onEliminar: () => _eliminarTarea(t),
+                                          ),
+                                        ),
+                                    const SizedBox(height: 6),
+                                    // Creación rápida del día seleccionado.
+                                    _QuickAddDia(
+                                      fecha: fechaSel,
+                                      catalogo: _catalogo,
+                                      onCrear: _crearRapida,
+                                      onCrearLibre: _crearLibre,
+                                    ),
+                                    if (sinDia.isNotEmpty) ...[
+                                      _seccion('Todos los días'),
+                                      for (final (i, t) in sinDia.indexed)
+                                        PlayfulEntrance(
+                                          delayMs: (i * 70).clamp(0, 560),
+                                          child: _AdminTaskCard(
+                                            tarea: t,
+                                            asignados:
+                                                _asignados[t.id] ?? const [],
+                                            catalogo: _catalogo,
+                                            onRefresh: _recargar,
+                                          ),
+                                        ),
+                                    ],
+                                    if (inactivas.isNotEmpty) ...[
+                                      _seccion('Inactivas'),
+                                      for (final (i, t) in inactivas.indexed)
+                                        PlayfulEntrance(
+                                          delayMs: (i * 70).clamp(0, 560),
+                                          child: _AdminTaskCard(
+                                            tarea: t,
+                                            asignados:
+                                                _asignados[t.id] ?? const [],
+                                            catalogo: _catalogo,
+                                            onRefresh: _recargar,
+                                          ),
+                                        ),
+                                    ],
+                                    const SizedBox(height: 72),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  if (activas.isEmpty)
-                    const EmptyState(
-                      mascota: MascotType.robito,
-                      icon: Icons.calendar_view_week_outlined,
-                      message: 'Aún no hay tareas activas.',
-                      hint:
-                          'Crea una tarea con su día para planificar la '
-                          'semana.',
-                    )
-                  else if (delDia.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Sin tareas para este día.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: textoSuaveTema(context),
-                        ),
-                      ),
-                    )
-                  else
-                    for (final (i, t) in delDia.indexed)
-                      PlayfulEntrance(
-                        delayMs: (i * 70).clamp(0, 560),
-                        child: _AdminTareaFila(
-                          tarea: t,
-                          asignados: _asignados[t.id] ?? const [],
-                          vencida: _vencida(t, fechaSel),
-                          pendiente: _pendientes.contains(t.id),
-                          onAsignar: () => _asignarDialogo(t),
-                          onEditar: () => _editarTarea(t),
-                          onEliminar: () => _eliminarTarea(t),
-                        ),
-                      ),
-                  const SizedBox(height: 6),
-                  // Creación rápida del día seleccionado.
-                  _QuickAddDia(
-                    fecha: fechaSel,
-                    catalogo: _catalogo,
-                    onCrear: _crearRapida,
-                    onCrearLibre: _crearLibre,
-                  ),
-                  if (sinDia.isNotEmpty) ...[
-                    _seccion('Todos los días'),
-                    for (final (i, t) in sinDia.indexed)
-                      PlayfulEntrance(
-                        delayMs: (i * 70).clamp(0, 560),
-                        child: _AdminTaskCard(
-                          tarea: t,
-                          asignados: _asignados[t.id] ?? const [],
-                          catalogo: _catalogo,
-                          onRefresh: _recargar,
-                        ),
-                      ),
-                  ],
-                  if (inactivas.isNotEmpty) ...[
-                    _seccion('Inactivas'),
-                    for (final (i, t) in inactivas.indexed)
-                      PlayfulEntrance(
-                        delayMs: (i * 70).clamp(0, 560),
-                        child: _AdminTaskCard(
-                          tarea: t,
-                          asignados: _asignados[t.id] ?? const [],
-                          catalogo: _catalogo,
-                          onRefresh: _recargar,
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 72),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
           ),
           // Panel lateral del Libro de Tareas (>= 700 px): sin barrera
           // modal para que el arrastre de tarjetas a los días funcione.
@@ -1133,14 +1765,50 @@ class _AdminTasksListState extends State<_AdminTasksList> {
 // PIEZAS DEL ADMIN ESTILO REFERENCIA (filas · quick add)
 // ---------------------------------------------------------------------------
 
+class _WeekArrowButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _WeekArrowButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 50,
+      height: 50,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          foregroundColor: textoTema(context),
+          side: BorderSide(
+            color: esOscuro(context) ? Colors.white24 : const Color(0xFFD4E5DA),
+            width: 1.5,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+        ),
+        child: Tooltip(message: tooltip, child: Icon(icon, size: 23)),
+      ),
+    );
+  }
+}
+
 /// Fila de tarea del día seleccionado estilo referencia: título + chip de
 /// dificultad + XP + menú de acciones (asignar/editar/eliminar).
 class _AdminTareaFila extends StatelessWidget {
   final Task tarea;
   final List<User> asignados;
   final bool vencida;
-  final bool pendiente;
+  final List<(Task, Assignment, User)> aprobaciones;
   final VoidCallback onAsignar;
+  final VoidCallback onAprobar;
   final VoidCallback onEditar;
   final VoidCallback onEliminar;
 
@@ -1148,95 +1816,181 @@ class _AdminTareaFila extends StatelessWidget {
     required this.tarea,
     required this.asignados,
     required this.vencida,
-    required this.pendiente,
+    required this.aprobaciones,
     required this.onAsignar,
+    required this.onAprobar,
     required this.onEditar,
     required this.onEliminar,
   });
 
   @override
   Widget build(BuildContext context) {
-    return CardBox(
+    final esOscuroActual = esOscuro(context);
+    final colorCategoria = Color(CategoriaTarea.colorDe(tarea.categoria));
+    final colorDificultad = switch (tarea.dificultad) {
+      'facil' => AppColors.verde,
+      'media' => AppColors.amarilloOscuro,
+      'dificil' => const Color(0xFFEC4899),
+      _ => AppColors.azul,
+    };
+    final fondoDificultad = switch (tarea.dificultad) {
+      'facil' => const Color(0xFFD1FAE5),
+      'media' => const Color(0xFFFFF1B8),
+      'dificil' => const Color(0xFFFFD8E4),
+      _ => AppColors.azulFondo,
+    };
+    final etiquetaDificultad = switch (tarea.dificultad) {
+      'facil' => 'FÁCIL',
+      'media' => 'MEDIA',
+      'dificil' => 'DIFÍCIL',
+      _ => tarea.dificultad.toUpperCase(),
+    };
+    final tienePendientes = aprobaciones.isNotEmpty;
+    final iconoTarea = switch (tarea.icono3d) {
+      Icono3DTipo.olla => Icons.soup_kitchen_rounded,
+      Icono3DTipo.escoba ||
+      Icono3DTipo.trapeo => Icons.cleaning_services_rounded,
+      Icono3DTipo.esponja || Icono3DTipo.platos => Icons.dining_rounded,
+      Icono3DTipo.lavadora => Icons.local_laundry_service_rounded,
+      Icono3DTipo.peinadora => Icons.content_cut_rounded,
+      Icono3DTipo.computadora => Icons.computer_rounded,
+      Icono3DTipo.planta => Icons.local_florist_rounded,
+      Icono3DTipo.basura => Icons.delete_outline_rounded,
+      Icono3DTipo.mochila || Icono3DTipo.birrete => Icons.school_rounded,
+      Icono3DTipo.balon => Icons.sports_soccer_rounded,
+      Icono3DTipo.llave => Icons.key_rounded,
+      Icono3DTipo.apreton => Icons.handshake_outlined,
+      Icono3DTipo.checklist || Icono3DTipo.check => Icons.checklist_rounded,
+      Icono3DTipo.libro => Icons.auto_stories_rounded,
+      Icono3DTipo.corazon => Icons.favorite_border_rounded,
+      Icono3DTipo.etiqueta => Icons.label_outline_rounded,
+      Icono3DTipo.persona => Icons.person_outline_rounded,
+      Icono3DTipo.regalo => Icons.card_giftcard_rounded,
+      Icono3DTipo.bandera => Icons.flag_outlined,
+      Icono3DTipo.reloj => Icons.schedule_rounded,
+      Icono3DTipo.estrella || Icono3DTipo.casita => Icons.auto_awesome_rounded,
+    };
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Builder(
-            builder: (context) {
-              final color = Color(CategoriaTarea.colorDe(tarea.categoria));
-              return Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color.lerp(color, Colors.white, 0.82)!,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Icono3D(
-                  tipo: tarea.icono3d,
-                  size: 26,
-                ),
-              );
-            },
+      decoration: BoxDecoration(
+        color: superficieTema(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: esOscuroActual ? Colors.white24 : const Color(0xFFD4E5DA),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: esOscuroActual
+                ? Colors.black.withValues(alpha: 0.2)
+                : const Color(0xFFD6E7DC),
+            offset: const Offset(0, 5),
           ),
-          const SizedBox(width: 10),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: esOscuroActual
+                  ? colorCategoria.withValues(alpha: 0.16)
+                  : const Color(0xFFE5F3ED),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(
+              iconoTarea,
+              size: 31,
+              color: esOscuroActual
+                  ? const Color(0xFF9FE4C2)
+                  : const Color(0xFF174B3E),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   tarea.titulo,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
+                    color: textoTema(context),
                     fontWeight: FontWeight.w900,
-                    fontSize: 16,
+                    fontSize: 17,
+                    height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 7),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    difChip(context, tarea.dificultad),
-                    Text(
-                      '${tarea.puntos} pts',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: textoTema(context),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
                       ),
-                    ),
-                    if (vencida)
-                      Chip(
-                        label: const Text('Vencida'),
-                        backgroundColor: rojoFondoTema(context),
-                        labelStyle: const TextStyle(
-                          color: AppColors.rojo,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                      decoration: BoxDecoration(
+                        color: fondoDificultad,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        etiquetaDificultad,
+                        style: TextStyle(
+                          color: colorDificultad,
+                          fontSize: 10,
+                          height: 1,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                    if (pendiente) const _IndicadorAprobacion(),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.bolt_rounded,
+                          size: 16,
+                          color: AppColors.amarillo,
+                        ),
+                        Text(
+                          '${tarea.puntos} pts',
+                          style: TextStyle(
+                            color: textoSuaveTema(context),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (vencida)
+                      Text(
+                        'VENCIDA',
+                        style: TextStyle(
+                          color: AppColors.rojo,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    if (tienePendientes)
+                      _IndicadorAprobacion(cantidad: aprobaciones.length),
                   ],
                 ),
                 if (asignados.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Wrap(
                     spacing: 4,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       for (final u in asignados.take(4))
-                        UserAvatar(user: u, radius: 9),
+                        UserAvatar(user: u, radius: 8),
                       if (asignados.length > 4)
                         Text(
                           '+${asignados.length - 4}',
@@ -1252,9 +2006,39 @@ class _AdminTareaFila extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: OutlinedButton(
+              onPressed: tienePendientes ? onAprobar : null,
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                foregroundColor: AppColors.verdeProfundo,
+                disabledForegroundColor: textoSuaveTema(context),
+                side: BorderSide(
+                  color: tienePendientes
+                      ? AppColors.verde
+                      : (esOscuroActual
+                            ? Colors.white24
+                            : const Color(0xFFD4E5DA)),
+                  width: tienePendientes ? 1.8 : 1.5,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Tooltip(
+                message: tienePendientes
+                    ? 'Aprobar ${aprobaciones.length} entrega${aprobaciones.length == 1 ? '' : 's'}'
+                    : 'Sin entregas pendientes',
+                child: const Icon(Icons.check_rounded, size: 25),
+              ),
+            ),
+          ),
           PopupMenuButton<String>(
-            tooltip: 'Acciones',
-            icon: Icon(Icons.more_horiz, color: textoSuaveTema(context)),
+            tooltip: 'Editar o asignar responsables',
+            icon: Icon(Icons.more_vert_rounded, color: textoSuaveTema(context)),
             onSelected: (v) {
               switch (v) {
                 case 'asignar':
@@ -1268,34 +2052,10 @@ class _AdminTareaFila extends StatelessWidget {
             itemBuilder: (_) => const [
               PopupMenuItem(
                 value: 'asignar',
-                child: Row(
-                  children: [
-                    Icon(Icons.person_add_alt_1, size: 17),
-                    SizedBox(width: 10),
-                    Text('Asignar a…'),
-                  ],
-                ),
+                child: Text('Asignar responsables'),
               ),
-              PopupMenuItem(
-                value: 'editar',
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_outlined, size: 17),
-                    SizedBox(width: 10),
-                    Text('Editar'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'eliminar',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline, size: 17),
-                    SizedBox(width: 10),
-                    Text('Eliminar'),
-                  ],
-                ),
-              ),
+              PopupMenuItem(value: 'editar', child: Text('Editar tarea')),
+              PopupMenuItem(value: 'eliminar', child: Text('Eliminar tarea')),
             ],
           ),
         ],
@@ -1307,7 +2067,8 @@ class _AdminTareaFila extends StatelessWidget {
 /// Indicador compacto "pendiente de aprobación": reloj animado + icono de
 /// reloj de arena, sin texto grande que estrangule el título en móvil.
 class _IndicadorAprobacion extends StatelessWidget {
-  const _IndicadorAprobacion();
+  final int cantidad;
+  const _IndicadorAprobacion({required this.cantidad});
 
   @override
   Widget build(BuildContext context) {
@@ -1319,16 +2080,26 @@ class _IndicadorAprobacion extends StatelessWidget {
           color: amarilloFondoTema(context),
           borderRadius: BorderRadius.circular(999),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.hourglass_top_rounded,
               size: 13,
               color: AppColors.amarilloOscuro,
             ),
-            SizedBox(width: 3),
-            _RelojAprobacion(size: 16),
+            const SizedBox(width: 3),
+            if (cantidad > 1)
+              Text(
+                '$cantidad',
+                style: const TextStyle(
+                  color: AppColors.amarilloOscuro,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                ),
+              )
+            else
+              const _RelojAprobacion(size: 16),
           ],
         ),
       ),
@@ -1574,142 +2345,174 @@ class _LibroTareas extends StatelessWidget {
         return a.puntos.compareTo(b.puntos);
       });
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-          child: Row(
-            children: [
-              const Icon(Icons.menu_book_outlined, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Libro de Tareas',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: 'Cerrar',
-                onPressed: onCerrar ?? () => Navigator.pop(context),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        // Tira interna de 7 días (solo sheet móvil): destinos de arrastre
-        // siempre visibles — el sheet nunca se cierra durante el drag.
-        if (diasInternos && onSoltarEnDia != null) ...[
+    return ColoredBox(
+      color: esOscuro(context)
+          ? AppColors.superficieOscura
+          : const Color(0xFFF0F7F2),
+      child: Column(
+        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+            child: Row(
               children: [
-                Text(
-                  'Arrastra una tarjeta a un día:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: textoSuaveTema(context),
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 24,
+                  color: esOscuro(context)
+                      ? Colors.white
+                      : const Color(0xFF173B33),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Libro de Tareas',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: DragTarget<TareaCatalogo>(
-                            onWillAcceptWithDetails: (_) => true,
-                            onAcceptWithDetails: (d) =>
-                                onSoltarEnDia!(d.data, i),
-                            builder: (context, candidatos, rechazados) {
-                              final sobre = candidatos.isNotEmpty;
-                              final letras = letrasDia ??
-                                  const ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-                              return ChoiceChip(
-                                label: Text(
-                                  i < letras.length ? letras[i] : '',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                selected: false,
-                                visualDensity: VisualDensity.compact,
-                                side: BorderSide(
-                                  color: sobre
-                                      ? AppColors.verde
-                                      : Colors.transparent,
-                                  width: 2,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Cerrar',
+                  onPressed: onCerrar ?? () => Navigator.pop(context),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
-        ],
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: onChanged,
-            child: lista.isEmpty
-                ? ListView(
-                    children: const [
-                      SizedBox(height: 48),
-                      EmptyState(
-                        mascota: MascotType.escobin,
-                        icon: Icons.menu_book_outlined,
-                        message: 'Registra tus tareas con sus puntos.',
-                        hint:
-                            'Pulsa "Nueva en el catálogo" para empezar. Al '
-                            'crear una tarea, los puntos se rellenarán solos '
-                            'según el título.',
-                      ),
-                    ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(12),
+          Divider(
+            height: 1,
+            color: esOscuro(context) ? Colors.white12 : const Color(0xFFDCE9E1),
+          ),
+          // Tira interna de 7 días (solo sheet móvil): destinos de arrastre
+          // siempre visibles — el sheet nunca se cierra durante el drag.
+          if (diasInternos && onSoltarEnDia != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Arrastra una tarjeta a un día:',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textoSuaveTema(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                        child: Text(
-                          'Puntos por defecto de cada tarea. Se prellenan al '
-                          'crear una tarea nueva y se pueden editar. '
-                          'Ordenadas por dificultad.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: textoSuaveTema(context),
+                      for (var i = 0; i < 7; i++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: DragTarget<TareaCatalogo>(
+                              onWillAcceptWithDetails: (_) => true,
+                              onAcceptWithDetails: (d) =>
+                                  onSoltarEnDia!(d.data, i),
+                              builder: (context, candidatos, rechazados) {
+                                final sobre = candidatos.isNotEmpty;
+                                final letras =
+                                    letrasDia ??
+                                    const ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  alignment: Alignment.center,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: esOscuro(context)
+                                        ? AppColors.superficieOscura
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(
+                                      color: sobre
+                                          ? AppColors.verde
+                                          : (esOscuro(context)
+                                                ? Colors.white12
+                                                : const Color(0xFFE2ECE5)),
+                                      width: sobre ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    i < letras.length ? letras[i] : '',
+                                    style: TextStyle(
+                                      color: textoSuaveTema(context),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                      ),
-                      for (final c in lista)
-                        _CatalogoCard(
-                          entrada: c,
-                          onChanged: onChanged,
-                          onUsar: onUsar,
                         ),
                     ],
                   ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: SizedBox(
-            width: double.infinity,
-            child: DuoButton(
-              label: 'Nueva en el catálogo',
-              icon: Icons.add,
-              onPressed: onNuevo,
+                ],
+              ),
+            ),
+            Divider(
+              height: 1,
+              color: esOscuro(context)
+                  ? Colors.white12
+                  : const Color(0xFFDCE9E1),
+            ),
+          ],
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: onChanged,
+              child: lista.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 48),
+                        EmptyState(
+                          mascota: MascotType.escobin,
+                          icon: Icons.menu_book_outlined,
+                          message: 'Registra tus tareas con sus puntos.',
+                          hint:
+                              'Pulsa "Nueva en el catálogo" para empezar. Al '
+                              'crear una tarea, los puntos se rellenarán solos '
+                              'según el título.',
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(12),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                          child: Text(
+                            'Puntos por defecto de cada tarea. Se prellenan al '
+                            'crear una tarea nueva y se pueden editar. '
+                            'Ordenadas por dificultad.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: textoSuaveTema(context),
+                            ),
+                          ),
+                        ),
+                        for (final c in lista)
+                          _CatalogoCard(
+                            entrada: c,
+                            onChanged: onChanged,
+                            onUsar: onUsar,
+                          ),
+                      ],
+                    ),
             ),
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+            child: SizedBox(
+              width: double.infinity,
+              child: DuoButton(
+                label: 'Nueva en el catálogo',
+                icon: Icons.add,
+                onPressed: onNuevo,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1752,6 +2555,84 @@ class _IntegrantePill extends StatelessWidget {
   }
 }
 
+IconData _iconoDeEntradaCatalogo(TareaCatalogo entrada) {
+  if (entrada.icono.isNotEmpty) {
+    return _iconoMaterialDeTipo(Icono3DTipo.porNombre(entrada.icono));
+  }
+
+  final titulo = entrada.titulo.toLowerCase();
+  if (titulo.contains('ordenar cuarto')) return Icons.bed_rounded;
+  if (titulo.contains('barrer') || titulo.contains('limpiar')) {
+    return Icons.cleaning_services_rounded;
+  }
+  if (titulo.contains('doblar ropa') || titulo.contains('lavar ropa')) {
+    return Icons.local_laundry_service_rounded;
+  }
+  if (titulo.contains('cocina') || titulo.contains('cocinar')) {
+    return Icons.soup_kitchen_rounded;
+  }
+  if (titulo.contains('regar') || titulo.contains('planta')) {
+    return Icons.local_florist_rounded;
+  }
+  if (titulo.contains('basura')) return Icons.delete_outline_rounded;
+  if (titulo.contains('leer') || titulo.contains('libro')) {
+    return Icons.auto_stories_rounded;
+  }
+  if (titulo.contains('mascota')) return Icons.pets_rounded;
+  if (titulo.contains('orden')) return Icons.checklist_rounded;
+  if (titulo.contains('compras')) return Icons.shopping_basket_rounded;
+  return _iconoMaterialDeTipo(CategoriaTarea.icono3dDe(entrada.categoria));
+}
+
+IconData _iconoMaterialDeTipo(Icono3DTipo tipo) => switch (tipo) {
+  Icono3DTipo.casita => Icons.home_rounded,
+  Icono3DTipo.check => Icons.task_alt_rounded,
+  Icono3DTipo.bandera => Icons.flag_rounded,
+  Icono3DTipo.estrella => Icons.auto_awesome_rounded,
+  Icono3DTipo.regalo => Icons.card_giftcard_rounded,
+  Icono3DTipo.persona => Icons.person_outline_rounded,
+  Icono3DTipo.corazon => Icons.favorite_border_rounded,
+  Icono3DTipo.reloj => Icons.schedule_rounded,
+  Icono3DTipo.birrete || Icono3DTipo.mochila => Icons.school_rounded,
+  Icono3DTipo.escoba || Icono3DTipo.trapeo => Icons.cleaning_services_rounded,
+  Icono3DTipo.libro => Icons.auto_stories_rounded,
+  Icono3DTipo.apreton => Icons.handshake_rounded,
+  Icono3DTipo.checklist => Icons.checklist_rounded,
+  Icono3DTipo.etiqueta => Icons.label_outline_rounded,
+  Icono3DTipo.esponja => Icons.soap_rounded,
+  Icono3DTipo.platos => Icons.dining_rounded,
+  Icono3DTipo.lavadora => Icons.local_laundry_service_rounded,
+  Icono3DTipo.peinadora => Icons.content_cut_rounded,
+  Icono3DTipo.computadora => Icons.computer_rounded,
+  Icono3DTipo.olla => Icons.soup_kitchen_rounded,
+  Icono3DTipo.planta => Icons.local_florist_rounded,
+  Icono3DTipo.basura => Icons.delete_outline_rounded,
+  Icono3DTipo.balon => Icons.sports_soccer_rounded,
+  Icono3DTipo.llave => Icons.key_rounded,
+};
+
+const _coloresIconoCatalogo = [
+  Color(0xFF0F9D78),
+  Color(0xFF8B5CF6),
+  Color(0xFFF97316),
+  Color(0xFF2563EB),
+  Color(0xFFDB2777),
+  Color(0xFFCA8A04),
+  Color(0xFF0891B2),
+  Color(0xFFDC4C3E),
+];
+
+Color _colorDeEntradaCatalogo(TareaCatalogo entrada) {
+  final semilla = entrada.titulo.toLowerCase().codeUnits.fold<int>(
+    17,
+    (suma, unidad) => (suma * 31 + unidad) % 1000003,
+  );
+  return _coloresIconoCatalogo[semilla % _coloresIconoCatalogo.length];
+}
+
+Color _colorDeTipoIcono(Icono3DTipo tipo) =>
+    _coloresIconoCatalogo[tipo.index % _coloresIconoCatalogo.length];
+
 class _CatalogoCard extends StatelessWidget {
   final TareaCatalogo entrada;
   final Future<void> Function() onChanged;
@@ -1765,43 +2646,44 @@ class _CatalogoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _colorPorDificultad(_dificultadPara(entrada.puntos));
+    final color = _colorDeEntradaCatalogo(entrada);
+    final icono = _iconoDeEntradaCatalogo(entrada);
     final card = DuoCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 50,
+            height: 50,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
+              color: esOscuro(context)
+                  ? color.withValues(alpha: 0.2)
+                  : color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
             ),
-            child: Icono3D(
-              tipo: entrada.icono.isEmpty
-                  ? CategoriaTarea.icono3dDe(entrada.categoria)
-                  : Icono3DTipo.porNombre(entrada.icono),
-              size: 24,
-            ),
+            child: Icon(icono, size: 28, color: color),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   entrada.titulo,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   '${entrada.puntos} pts · ${_capitalizar(_dificultadPara(entrada.puntos))}',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: textoSuaveTema(context),
                   ),
@@ -1810,16 +2692,33 @@ class _CatalogoCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle, color: AppColors.verde),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.add_circle_rounded,
+              color: AppColors.verde,
+              size: 25,
+            ),
             tooltip: 'Añadir a la semana',
             onPressed: onUsar == null ? null : () => onUsar!(entrada),
           ),
           IconButton(
-            icon: const Icon(Icons.edit, color: AppColors.azul),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.edit_rounded,
+              color: AppColors.azul,
+              size: 23,
+            ),
+            tooltip: 'Editar tarea del catálogo',
             onPressed: () => _editar(context),
           ),
           IconButton(
-            icon: const Icon(Icons.delete, color: AppColors.rojo),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(
+              Icons.delete_rounded,
+              color: AppColors.rojo,
+              size: 23,
+            ),
+            tooltip: 'Eliminar tarea del catálogo',
             onPressed: () => _eliminar(context),
           ),
         ],
@@ -1841,19 +2740,12 @@ class _CatalogoCard extends StatelessWidget {
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: color.withValues(alpha: 0.6)),
-            boxShadow: const [
-              BoxShadow(color: Colors.black26, blurRadius: 8),
-            ],
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icono3D(
-                tipo: entrada.icono.isEmpty
-                    ? CategoriaTarea.icono3dDe(entrada.categoria)
-                    : Icono3DTipo.porNombre(entrada.icono),
-                size: 18,
-              ),
+              Icon(icono, size: 20, color: color),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -1962,6 +2854,14 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final preview = TareaCatalogo(
+      id: widget.inicial?.id,
+      titulo: _tituloController.text,
+      puntos: int.tryParse(_puntosController.text) ?? 0,
+      categoria: _categoria,
+      icono: _icono,
+    );
+    final previewColor = _colorDeEntradaCatalogo(preview);
     return AlertDialog(
       title: Text(widget.inicial == null ? 'Nueva entrada' : 'Editar entrada'),
       // Con el teclado abierto `AlertDialog` acota la altura del contenido
@@ -1979,6 +2879,7 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
                 controller: _tituloController,
                 decoration: const InputDecoration(labelText: 'Título'),
                 validator: (v) => v == null || v.isEmpty ? 'Requerido' : null,
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -2024,14 +2925,18 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
                   width: 60,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: verdeFondoTema(context),
+                    color: previewColor.withValues(
+                      alpha: esOscuro(context) ? 0.22 : 0.14,
+                    ),
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: previewColor.withValues(alpha: 0.35),
+                    ),
                   ),
-                  child: Icono3D(
-                    tipo: _icono.isEmpty
-                        ? CategoriaTarea.icono3dDe(_categoria)
-                        : Icono3DTipo.porNombre(_icono),
-                    size: 38,
+                  child: Icon(
+                    _iconoDeEntradaCatalogo(preview),
+                    size: 32,
+                    color: previewColor,
                   ),
                 ),
               ),
@@ -2065,25 +2970,25 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
         ),
       ),
       actions: [
-          DialogActions(
-            onCancel: () => Navigator.pop(context),
-            primary: DuoButton(
-              fullWidth: false,
-              label: 'Guardar',
-              onPressed: () {
-                if (!_formKey.currentState!.validate()) return;
-                widget.onSaved?.call({
-                  'titulo': _tituloController.text,
-                  'puntos': int.tryParse(_puntosController.text) ?? 0,
-                  'categoria': _categoria,
-                  'dificultad': _dificultad,
-                  'icono': _icono,
-                });
-                Navigator.pop(context);
-              },
-            ),
+        DialogActions(
+          onCancel: () => Navigator.pop(context),
+          primary: DuoButton(
+            fullWidth: false,
+            label: 'Guardar',
+            onPressed: () {
+              if (!_formKey.currentState!.validate()) return;
+              widget.onSaved?.call({
+                'titulo': _tituloController.text,
+                'puntos': int.tryParse(_puntosController.text) ?? 0,
+                'categoria': _categoria,
+                'dificultad': _dificultad,
+                'icono': _icono,
+              });
+              Navigator.pop(context);
+            },
           ),
-        ],
+        ),
+      ],
     );
   }
 }
@@ -2104,35 +3009,44 @@ class _IconoOpcion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          color: seleccionado ? verdeFondoTema(context) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
+    return Tooltip(
+      message: etiqueta ?? _capitalizar(tipo.name),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
             color: seleccionado
-                ? AppColors.verde
-                : (esOscuro(context) ? Colors.white24 : AppColors.linea),
-            width: seleccionado ? 2 : 1,
+                ? _colorDeTipoIcono(tipo).withValues(alpha: 0.15)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: seleccionado
+                  ? _colorDeTipoIcono(tipo)
+                  : (esOscuro(context) ? Colors.white24 : AppColors.linea),
+              width: seleccionado ? 2 : 1,
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icono3D(tipo: tipo, size: etiqueta == null ? 26 : 20),
-            if (etiqueta != null)
-              Text(
-                etiqueta!,
-                style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w800,
-                  color: textoTema(context),
-                ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _iconoMaterialDeTipo(tipo),
+                size: etiqueta == null ? 24 : 20,
+                color: _colorDeTipoIcono(tipo),
               ),
-          ],
+              if (etiqueta != null)
+                Text(
+                  etiqueta!,
+                  style: TextStyle(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                    color: textoTema(context),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -2162,18 +3076,18 @@ class _AdminTaskCard extends StatelessWidget {
         leading: Container(
           width: 48,
           height: 48,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : AppColors.linea,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: tarea.icono.isEmpty
-                ? Icon(
-                    CategoriaTarea.iconoDe(tarea.categoria),
-                    size: 24,
-                    color: Color(CategoriaTarea.colorDe(tarea.categoria)),
-                  )
-                : Icono3D(tipo: tarea.icono3d, size: 24),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.white10 : AppColors.linea,
+            borderRadius: BorderRadius.circular(12),
           ),
+          child: tarea.icono.isEmpty
+              ? Icon(
+                  CategoriaTarea.iconoDe(tarea.categoria),
+                  size: 24,
+                  color: Color(CategoriaTarea.colorDe(tarea.categoria)),
+                )
+              : Icono3D(tipo: tarea.icono3d, size: 24),
+        ),
         title: Text(
           tarea.titulo,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -2537,9 +3451,7 @@ class _IntegranteTasksList extends StatelessWidget {
               const SizedBox(height: 10),
             ],
             _PozoPendientes(reto: lluviaHoy!, pozo: pozo),
-            if (robables.isNotEmpty) ...[
-              ..._seccionRobables(context, app),
-            ],
+            if (robables.isNotEmpty) ...[..._seccionRobables(context, app)],
           ],
         ),
       );
@@ -2571,9 +3483,7 @@ class _IntegranteTasksList extends StatelessWidget {
               message: 'No tienes tareas para hoy.',
               hint: 'Vuelve mañana o pídele al administrador nuevas tareas.',
             ),
-            if (robables.isNotEmpty) ...[
-              ..._seccionRobables(context, app),
-            ],
+            if (robables.isNotEmpty) ...[..._seccionRobables(context, app)],
           ],
         ),
       );
@@ -2606,7 +3516,8 @@ class _IntegranteTasksList extends StatelessWidget {
                 assignment: t.$2,
                 bloqueada: t.$1.dia.isNotEmpty && t.$1.dia != _diaHoy,
                 vencida: _vencida(t.$1),
-                mult: frenesiActivo != null &&
+                mult:
+                    frenesiActivo != null &&
                         frenesiActivo!.ventanaFrenesiActiva(DateTime.now())
                     ? frenesiActivo!.multiplicador
                     : 1,
@@ -2616,9 +3527,7 @@ class _IntegranteTasksList extends StatelessWidget {
                 },
               ),
             ),
-          if (robables.isNotEmpty) ...[
-            ..._seccionRobables(context, app),
-          ],
+          if (robables.isNotEmpty) ...[..._seccionRobables(context, app)],
         ],
       ),
     );
@@ -2631,7 +3540,11 @@ class _IntegranteTasksList extends StatelessWidget {
       const SizedBox(height: 18),
       Row(
         children: [
-          const Icon(Icons.local_fire_department, size: 20, color: AppColors.coral),
+          const Icon(
+            Icons.local_fire_department,
+            size: 20,
+            color: AppColors.coral,
+          ),
           const SizedBox(width: 6),
           Text(
             'Para robar',
@@ -2657,7 +3570,7 @@ class _IntegranteTasksList extends StatelessWidget {
         'Tareas que alguien dejó vencidas: llévatelas y gana sus puntos.',
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: textoSuaveTema(context),
         ),
       ),
@@ -3204,87 +4117,96 @@ class _MiniTaskCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? AppColors.superficieOscura : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: isDark
-            ? Border.all(color: AppColors.grisMedio.withValues(alpha: 0.3))
-            : null,
-        boxShadow: isDark
-            ? const []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.07),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark
+              ? AppColors.grisMedio.withValues(alpha: 0.35)
+              : const Color(0xFFD8E8DC),
+          width: 2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x263D8C62),
+            offset: Offset(0, 6),
+            blurRadius: 0,
+          ),
+        ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Avatar infantil de la categoría (círculo con gradiente).
-          Builder(
-            builder: (context) {
-              final color = Color(CategoriaTarea.colorDe(task.categoria));
-              return Container(
-                width: 46,
-                height: 46,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color.lerp(color, Colors.white, 0.80)!,
-                  border:
-                      isDark ? null : Border.all(color: Colors.white, width: 3),
-                  boxShadow: [
+                  color: amarilloFondoTema(context),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.4),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: Color(0x33F5C542),
+                      offset: Offset(0, 4),
+                      blurRadius: 0,
                     ),
                   ],
                 ),
-                child: Icono3D(
-                  tipo: task.icono3d,
-                  size: 34,
+                child: Icon(
+                  _iconoTarea(task),
+                  color: AppColors.verdeProfundo,
+                  size: 32,
                 ),
-              );
-            },
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.titulo,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                        color: textoTema(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _lineaVencimiento(task),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: vencida
+                            ? AppColors.rojo
+                            : textoSuaveTema(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '+${task.puntos} XP',
+                style: const TextStyle(
+                  color: AppColors.verde,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.titulo,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: textoTema(context),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _lineaVencimiento(task),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: textoSuaveTema(context),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (!assignment.completada && !bloqueada)
-                  DuoButton(
-                    label: 'Marcar como hecha',
-                    onPressed: onCompletada,
-                  )
-                else
-                  trailing,
-              ],
-            ),
-          ),
+          const SizedBox(height: 14),
+          if (!assignment.completada && !bloqueada)
+            _TaskCompletionButton(onPressed: onCompletada)
+          else
+            Align(alignment: Alignment.centerLeft, child: trailing),
         ],
       ),
     );
@@ -3292,9 +4214,79 @@ class _MiniTaskCard extends StatelessWidget {
     // aro de fuego giratorio + glow pulsante del color del multiplicador.
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: mult > 1
-          ? _BordeFuego(mult: mult, child: tarjeta)
-          : tarjeta,
+      child: mult > 1 ? _BordeFuego(mult: mult, child: tarjeta) : tarjeta,
+    );
+  }
+
+  static IconData _iconoTarea(Task task) {
+    final titulo = task.titulo.toLowerCase();
+    if (titulo.contains('ropa') || titulo.contains('lavar')) {
+      return Icons.checkroom_outlined;
+    }
+    if (titulo.contains('cama') || titulo.contains('cuarto')) {
+      return Icons.bed_outlined;
+    }
+    if (titulo.contains('cocina') ||
+        titulo.contains('cocinar') ||
+        titulo.contains('cena')) {
+      return Icons.soup_kitchen_outlined;
+    }
+    if (titulo.contains('barrer') || titulo.contains('limpiar')) {
+      return Icons.cleaning_services_outlined;
+    }
+    if (titulo.contains('mesa')) return Icons.table_restaurant_outlined;
+    if (titulo.contains('juguete')) return Icons.toys_outlined;
+    if (titulo.contains('basura')) return Icons.delete_outline;
+    if (titulo.contains('estudiar') || titulo.contains('escuela')) {
+      return Icons.menu_book_outlined;
+    }
+    return CategoriaTarea.iconoDe(task.categoria);
+  }
+}
+
+class _TaskCompletionButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  const _TaskCompletionButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final peso = esInterfazInfantil(context)
+        ? FontWeight.w800
+        : FontWeight.w900;
+    return SizedBox(
+      height: 52,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(14),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: AppColors.verde,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [
+                BoxShadow(color: AppColors.verdeOscuro, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_rounded, color: AppColors.verdeProfundo),
+                const SizedBox(width: 8),
+                Text(
+                  'MARCAR COMO HECHA',
+                  style: TextStyle(
+                    color: AppColors.verdeProfundo,
+                    fontSize: 14,
+                    fontWeight: peso,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3312,36 +4304,35 @@ String _lineaVencimiento(Task task) {
     ).difference(DateTime(hoy.year, hoy.month, hoy.day)).inDays;
     final hora = (f.hour == 0 && f.minute == 0)
         ? ''
-        : ' · ${f.hour.toString().padLeft(2, '0')}'
-              ':${f.minute.toString().padLeft(2, '0')}';
+        : ' · ${f.hour.toString().padLeft(2, '0')}:'
+              '${f.minute.toString().padLeft(2, '0')}';
     if (diff < 0) {
-      return '${task.puntos} pts · vencida el ${f.day} ${_mesesCortos[f.month - 1]}';
+      return diff == -1 ? 'Vencida · ayer' : 'Vencida · hace ${-diff} días';
     }
     if (diff == 0) {
-      return '${task.puntos} pts · vence hoy$hora';
+      return 'Vence hoy$hora';
     }
     if (diff == 1) {
-      return '${task.puntos} pts · vence mañana';
+      return 'Vence mañana$hora';
     }
-    return '${task.puntos} pts · vence el ${f.day} ${_mesesCortos[f.month - 1]}';
+    return 'Vence el ${f.day} ${_mesesCortos[f.month - 1]}$hora';
   }
   if (task.dia.isNotEmpty) {
-    return '${task.puntos} pts · vence ${_nombreDia(task.dia).toLowerCase()}';
+    const dias = [
+      'domingo',
+      'lunes',
+      'martes',
+      'miercoles',
+      'jueves',
+      'viernes',
+      'sabado',
+    ];
+    if (dias.indexOf(task.dia) == DateTime.now().weekday % 7) {
+      return 'Vence hoy';
+    }
+    return 'Vence ${_nombreDia(task.dia).toLowerCase()}';
   }
-  return '${task.puntos} pts';
-}
-
-Color _colorPorDificultad(String d) {
-  switch (d) {
-    case 'facil':
-      return AppColors.verde;
-    case 'media':
-      return AppColors.amarillo;
-    case 'dificil':
-      return AppColors.rojo;
-    default:
-      return AppColors.azul;
-  }
+  return 'Vence hoy';
 }
 
 String _capitalizar(String s) =>
@@ -3375,25 +4366,44 @@ class _HistorialCard extends StatelessWidget {
     final fechaTxt = fecha == null
         ? ''
         : '${fecha.day} ${_mesesCortos[fecha.month - 1]}';
-    final etiqueta = completada ? 'Completada · $fechaTxt' : 'Asignada · $fechaTxt';
+    final etiqueta = completada
+        ? 'Completada · $fechaTxt'
+        : 'Asignada · $fechaTxt';
 
-    return CardBox(
-      color: completada
-          ? verdeFondoTema(context)
-          : amarilloFondoTema(context),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: superficieTema(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: esOscuro(context)
+              ? AppColors.grisMedio.withValues(alpha: 0.35)
+              : const Color(0xFFD8E8DC),
+          width: 2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x263D8C62),
+            offset: Offset(0, 6),
+            blurRadius: 0,
+          ),
+        ],
+      ),
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: completada ? AppColors.verde : AppColors.amarilloOscuro,
-              borderRadius: BorderRadius.circular(12),
+              color: verdeFondoTema(context),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
-              completada ? Icons.check_circle_rounded : Icons.schedule_rounded,
-              color: Colors.white,
-              size: 22,
+              completada ? _MiniTaskCard._iconoTarea(task) : Icons.schedule,
+              color: AppColors.verdeProfundo,
+              size: 30,
             ),
           ),
           const SizedBox(width: 12),
@@ -3406,18 +4416,18 @@ class _HistorialCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
                     color: textoTema(context),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: textoSuaveTema(context),
                   ),
@@ -3425,13 +4435,13 @@ class _HistorialCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Text(
             '+${task.puntos} XP',
-            style: TextStyle(
+            style: const TextStyle(
+              color: AppColors.verde,
               fontWeight: FontWeight.w900,
               fontSize: 14,
-              color: textoTema(context),
             ),
           ),
         ],

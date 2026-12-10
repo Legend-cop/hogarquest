@@ -177,22 +177,35 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
 
   Future<void> _nuevoUsuario() async {
     final app = context.read<AppProvider>();
+    final administradores = (await app.listarUsuarios())
+        .where((user) => user.esAdmin)
+        .length;
+    if (!mounted) return;
     final datos = await showDialog<Map<String, Object?>>(
       context: context,
-      builder: (_) => const _UsuarioFormDialog(),
+      builder: (_) => _UsuarioFormDialog(puedeCrearAdmin: administradores < 2),
     );
     if (datos == null || !mounted) return;
     final passNuevo = (datos['password'] as String? ?? '').trim();
-    await app.crearUsuario(
-      nombre: datos['nombre'] as String,
-      avatar: datos['avatar'] as String? ?? '😊',
-      edad: (datos['edad'] as int?) ?? 0,
-      fechaNacimiento: datos['fechaNacimiento'] as DateTime?,
-      colorTema: datos['colorTema'] as String? ?? '',
-      password: passNuevo.isNotEmpty ? passNuevo : '1234',
-      rol: (datos['rol'] as String?) ?? 'integrante',
-    );
-    await _cargar();
+    try {
+      await app.crearUsuario(
+        nombre: datos['nombre'] as String,
+        avatar: datos['avatar'] as String? ?? '😊',
+        edad: (datos['edad'] as int?) ?? 0,
+        fechaNacimiento: datos['fechaNacimiento'] as DateTime?,
+        colorTema: datos['colorTema'] as String? ?? '',
+        password: passNuevo.isNotEmpty ? passNuevo : '1234',
+        rol: (datos['rol'] as String?) ?? 'integrante',
+      );
+      if (!mounted) return;
+      await _cargar();
+    } on StateError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
   }
 
   Future<void> _editarUsuario(User u) async {
@@ -638,8 +651,9 @@ class _IntegrantesScreenState extends State<IntegrantesScreen> {
 
 class _UsuarioFormDialog extends StatefulWidget {
   final User? usuario;
+  final bool puedeCrearAdmin;
 
-  const _UsuarioFormDialog({this.usuario});
+  const _UsuarioFormDialog({this.usuario, this.puedeCrearAdmin = false});
 
   @override
   State<_UsuarioFormDialog> createState() => _UsuarioFormDialogState();
@@ -735,21 +749,32 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
               const SizedBox(height: 12),
               ColorAvatarPicker(controller: _colorTema),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _rol,
-                decoration: const InputDecoration(labelText: 'Rol'),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'integrante',
-                    child: Text('Hijo / Integrante'),
+              if (widget.usuario == null)
+                DropdownButtonFormField<String>(
+                  initialValue: _rol,
+                  decoration: const InputDecoration(labelText: 'Rol'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'integrante',
+                      child: Text('Hijo / Integrante'),
+                    ),
+                    if (widget.puedeCrearAdmin)
+                      const DropdownMenuItem(
+                        value: 'admin',
+                        child: Text('Padre / Copadre'),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _rol = v!),
+                )
+              else
+                InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Rol'),
+                  child: Text(
+                    widget.usuario!.esAdmin
+                        ? 'Padre / Copadre'
+                        : 'Hijo / Integrante',
                   ),
-                  DropdownMenuItem(
-                    value: 'admin',
-                    child: Text('Padre / Copadre'),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _rol = v!),
-              ),
+                ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _password,
@@ -775,7 +800,7 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
                 'edad': _edadDe(_fechaNacimiento),
                 'fechaNacimiento': _fechaNacimiento,
                 'colorTema': _colorTema.text.trim(),
-                'rol': _rol,
+                'rol': widget.usuario?.rol ?? _rol,
                 'password': _password.text.trim(),
               });
             },

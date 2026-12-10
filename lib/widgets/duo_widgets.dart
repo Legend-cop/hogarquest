@@ -66,7 +66,9 @@ class _DuoButtonState extends State<DuoButton> {
             style: TextStyle(
               color: fg,
               fontSize: 15,
-              fontWeight: FontWeight.w900,
+              fontWeight: esInterfazInfantil(context)
+                  ? FontWeight.w800
+                  : FontWeight.w900,
               letterSpacing: 0.3,
             ),
           ),

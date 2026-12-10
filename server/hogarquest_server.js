@@ -45,7 +45,10 @@ if (fs.existsSync(dataFile)) {
   try {
     const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     if (stored && stored.familyStoreVersion === 1 && Array.isArray(stored.families)) {
-      familyStore = new FamilyStore(stored.families);
+      familyStore = new FamilyStore(
+        stored.families,
+        Array.isArray(stored.pendingAccounts) ? stored.pendingAccounts : [],
+      );
       const legacy = familyStore.list().find((family) => family.isLegacy) ||
         familyStore.list()[0];
       if (legacy) {
@@ -74,9 +77,10 @@ async function saveFamilyStore() {
     if (!fs.existsSync(backupPath)) fs.copyFileSync(dataFile, backupPath);
   }
   const families = familyStore.list();
+  const pendingAccounts = familyStore.listPendingAccounts();
   fs.writeFileSync(
     dataFile,
-    JSON.stringify({ familyStoreVersion: 1, families }),
+    JSON.stringify({ familyStoreVersion: 1, families, pendingAccounts }),
   );
   needsFamilyFileMigration = false;
   if (mongoReady && mongo) {
@@ -90,6 +94,14 @@ async function saveFamilyStore() {
         ),
       ),
     );
+    await mongo
+      .db()
+      .collection('pending_accounts')
+      .replaceOne(
+        { _id: 'accounts' },
+        { _id: 'accounts', accounts: pendingAccounts },
+        { upsert: true },
+      );
   }
 }
 
@@ -114,9 +126,17 @@ async function initMongo() {
     mongoReady = true;
     console.log('DB en la nube (MongoDB) conectada');
     const familyDocs = await mongo.db().collection('families').find({}).toArray();
+    const pendingDoc = await mongo
+      .db()
+      .collection('pending_accounts')
+      .findOne({ _id: 'accounts' });
+    const pendingAccounts = Array.isArray(pendingDoc?.accounts)
+      ? pendingDoc.accounts
+      : [];
     if (familyDocs.length > 0) {
       familyStore = new FamilyStore(
         familyDocs.map(({ _id, ...family }) => family),
+        pendingAccounts,
       );
       const legacy = familyStore.list().find((family) => family.isLegacy) ||
         familyStore.list()[0];
@@ -131,12 +151,13 @@ async function initMongo() {
         const remoto = Object.assign({}, EMPTY, JSON.parse(doc.data));
         db = mergeIncoming(remoto, db);
         const legacy = migrateLegacyDatabase(db);
-        familyStore = new FamilyStore([legacy]);
+        familyStore = new FamilyStore([legacy], pendingAccounts);
         legacyFamilyId = legacy.id;
         await saveFamilyStore();
         console.log('Datos restaurados desde la nube (' + remoto.usuarios.length + ' usuarios)');
       } catch (e) { console.log('mongo load parse err', e); }
     } else {
+      familyStore = new FamilyStore(familyStore.list(), pendingAccounts);
       await saveFamilyStore();
     }
   } catch (e) {
@@ -336,14 +357,23 @@ function resolverSesion(req, { permitirPendiente = false } = {}) {
   return { family, member, user, session };
 }
 
-async function verificarGoogleIdToken(idToken) {
+async function verificarFirebaseIdToken(idToken) {
   if (!admin) await initFirebase();
   if (!admin) throw new Error('Firebase Admin no está configurado en el servidor.');
   const identity = await admin.auth().verifyIdToken(String(idToken || ''));
-  if (
-    identity.firebase?.sign_in_provider !== 'google.com' ||
-    identity.email_verified !== true
-  ) {
+  const provider = identity.firebase?.sign_in_provider;
+  if (provider === 'google.com' && identity.email_verified !== true) {
+    throw new Error('Se requiere una cuenta de Google verificada.');
+  }
+  if (provider !== 'google.com' && provider !== 'password') {
+    throw new Error('Se requiere una sesión de Firebase válida.');
+  }
+  return identity;
+}
+
+async function verificarGoogleIdToken(idToken) {
+  const identity = await verificarFirebaseIdToken(idToken);
+  if (identity.firebase?.sign_in_provider !== 'google.com') {
     throw new Error('Se requiere una sesión de Google verificada.');
   }
   return identity;
@@ -700,6 +730,21 @@ function mergeFamilyData(family, incoming, actor) {
     (base.usuarios || []).map((user) => [user.id, user]),
   );
   const mergedUsers = new Map();
+  if (actor.role === 'admin') {
+    const activeAdmins = family.members.filter(
+      (member) => member.role === 'admin' && member.status !== 'inactive',
+    ).length;
+    const newAdmins = (merged.usuarios || []).filter(
+      (candidate) =>
+        candidate &&
+        candidate.id != null &&
+        !baseUsers.has(candidate.id) &&
+        candidate.rol === 'admin',
+    ).length;
+    if (newAdmins > 0 && activeAdmins + newAdmins > 2) {
+      throw new Error('El hogar ya tiene el máximo de dos administradores.');
+    }
+  }
   for (const candidate of merged.usuarios || []) {
     if (!candidate || candidate.id == null) continue;
     const existing = baseUsers.get(candidate.id);
@@ -754,23 +799,21 @@ function mergeFamilyData(family, incoming, actor) {
       continue;
     }
 
-    if (actor.role !== 'admin' || candidate.rol === 'admin') continue;
+    if (actor.role !== 'admin') continue;
+    const requestedRole = candidate.rol === 'admin' ? 'admin' : 'integrante';
+    const member = familyStore.addMember({
+      familyId: family.id,
+      createdBy: actor.userId,
+      userId: candidate.id,
+      role: requestedRole,
+    });
     const created = {
       ...candidate,
-      rol: 'integrante',
+      rol: member.role,
       activo: 1,
       approval_status: 'approved',
     };
     mergedUsers.set(candidate.id, created);
-    if (!family.members.some((entry) => entry.userId === candidate.id)) {
-      family.members.push({
-        uid: null,
-        uids: [],
-        userId: candidate.id,
-        role: 'integrante',
-        status: 'approved',
-      });
-    }
   }
 
   for (const [userId, existing] of baseUsers) {
@@ -1026,12 +1069,63 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (url === '/api/auth/register' && req.method === 'POST') {
+    if (requiereSecretoSesion(res)) return;
+    (async () => {
+      try {
+        const body = await leerJson(req);
+        const identity = await verificarFirebaseIdToken(body.idToken);
+        const nombre = String(body.userName || identity.name || '')
+          .trim()
+          .slice(0, 60);
+        const rol = String(body.role || '');
+        if (nombre.length < 2) {
+          responderJson(res, 400, {
+            ok: false,
+            error: 'Escribe un nombre de usuario de al menos 2 caracteres.',
+          });
+          return;
+        }
+        if (rol !== 'admin' && rol !== 'integrante') {
+          responderJson(res, 400, {
+            ok: false,
+            error: 'Selecciona un rol válido para la cuenta.',
+          });
+          return;
+        }
+        const account = familyStore.registerAccount({
+          uid: identity.uid,
+          name: nombre,
+          role: rol,
+        });
+        await saveFamilyStore();
+        responderJson(res, 201, {
+          ok: true,
+          status: 'setup_required',
+          account: { nombre: account.nombre, rol: account.rol },
+        });
+      } catch (error) {
+        const alreadyLinked =
+          error.message === 'La cuenta ya pertenece a un hogar.' ||
+          error.message === 'La cuenta ya fue registrada con otros datos.';
+        responderJson(res, alreadyLinked ? 409 : 400, {
+          ok: false,
+          error: alreadyLinked
+            ? error.message
+            : 'No se pudo registrar la cuenta.',
+        });
+      }
+    })();
+    return;
+  }
+
   if (url === '/api/auth/google/family' && req.method === 'POST') {
     if (requiereSecretoSesion(res)) return;
     (async () => {
       try {
         const body = await leerJson(req);
-        const identity = await verificarGoogleIdToken(body.idToken);
+        const identity = await verificarFirebaseIdToken(body.idToken);
+        const pendingAccount = familyStore.getPendingAccount(identity.uid);
         if (familyStore.getByUid(identity.uid)) {
           responderJson(res, 409, {
             ok: false,
@@ -1039,9 +1133,16 @@ const server = http.createServer((req, res) => {
           });
           return;
         }
-        const nombre = String(body.userName || identity.name || '')
-          .trim()
-          .slice(0, 60);
+        if (pendingAccount && pendingAccount.rol !== 'admin') {
+          responderJson(res, 403, {
+            ok: false,
+            error: 'Esta cuenta no tiene el rol de padre o madre.',
+          });
+          return;
+        }
+        const nombre = pendingAccount
+          ? pendingAccount.nombre
+          : String(body.userName || identity.name || '').trim().slice(0, 60);
         const familyName = String(body.familyName || '').trim().slice(0, 60);
         if (nombre.length < 2) {
           responderJson(res, 400, {
@@ -1073,6 +1174,7 @@ const server = http.createServer((req, res) => {
             updated_at: now,
           },
         });
+        familyStore.removePendingAccount(identity.uid);
         await saveFamilyStore();
         const member = familyStore.getMember(family.id, 1);
         responderJson(res, 201, {
@@ -1088,7 +1190,7 @@ const server = http.createServer((req, res) => {
           ok: false,
           error: status === 503
             ? 'La autenticación del servidor no está configurada.'
-            : 'No se pudo crear el hogar con Google.',
+            : 'No se pudo crear el hogar.',
         });
       }
     })();
@@ -1100,12 +1202,24 @@ const server = http.createServer((req, res) => {
     (async () => {
       try {
         const body = await leerJson(req);
-        const identity = await verificarGoogleIdToken(body.idToken);
+        const identity = await verificarFirebaseIdToken(body.idToken);
         const linked = familyStore.getByUid(identity.uid);
         if (!linked) {
+          const pendingAccount = familyStore.getPendingAccount(identity.uid);
+          if (pendingAccount) {
+            responderJson(res, 200, {
+              ok: true,
+              status: 'setup_required',
+              account: {
+                nombre: pendingAccount.nombre,
+                rol: pendingAccount.rol,
+              },
+            });
+            return;
+          }
           responderJson(res, 404, {
             ok: false,
-            error: 'Esta cuenta de Google aún no está vinculada a un integrante.',
+            error: 'Esta cuenta aún no está vinculada a un integrante.',
           });
           return;
         }
@@ -1132,7 +1246,7 @@ const server = http.createServer((req, res) => {
           ok: false,
           error: status === 503
             ? 'La autenticación del servidor no está configurada.'
-            : 'No se pudo validar la cuenta de Google.',
+            : 'No se pudo validar la cuenta.',
         });
       }
     })();
@@ -1201,7 +1315,21 @@ const server = http.createServer((req, res) => {
       try {
         const body = await leerJson(req);
         const idToken = String(body.idToken || '');
-        const nombre = String(body.userName || '').trim().slice(0, 60);
+        let identity = null;
+        if (idToken) identity = await verificarFirebaseIdToken(idToken);
+        const pendingAccount = identity
+          ? familyStore.getPendingAccount(identity.uid)
+          : null;
+        if (pendingAccount && pendingAccount.rol !== 'integrante') {
+          responderJson(res, 403, {
+            ok: false,
+            error: 'Esta cuenta está registrada como padre o madre.',
+          });
+          return;
+        }
+        const nombre = pendingAccount
+          ? pendingAccount.nombre
+          : String(body.userName || '').trim().slice(0, 60);
         if (nombre.length < 2) {
           responderJson(res, 400, {
             ok: false,
@@ -1209,8 +1337,6 @@ const server = http.createServer((req, res) => {
           });
           return;
         }
-        let identity = null;
-        if (idToken) identity = await verificarGoogleIdToken(idToken);
         const user = {
           nombre,
           avatar: '',
@@ -1248,6 +1374,9 @@ const server = http.createServer((req, res) => {
           uid: identity ? identity.uid : null,
           user,
         });
+        if (pendingAccount && identity) {
+          familyStore.removePendingAccount(identity.uid);
+        }
         const member = familyStore.getMember(joined.family.id, joined.userId);
         const uid = identity ? identity.uid : uidLocal(joined.family.id, joined.userId);
         if (!identity) familyStore.bindIdentity(joined.family.id, joined.userId, uid);
@@ -1380,7 +1509,14 @@ const server = http.createServer((req, res) => {
         broadcast(auth.family.id);
         responderJson(res, 200, { ok: true });
       } catch (e) {
-        responderJson(res, 400, { ok: false, error: 'No se pudo guardar la familia.' });
+        const adminLimit =
+          e.message === 'El hogar ya tiene el máximo de dos administradores.';
+        responderJson(res, adminLimit ? 409 : 400, {
+          ok: false,
+          error: adminLimit
+            ? e.message
+            : 'No se pudo guardar la familia.',
+        });
       }
     })();
     return;

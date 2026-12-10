@@ -10,9 +10,8 @@ import '../theme/app_theme.dart';
 import '../widgets/color_avatar_picker.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
-import '../widgets/insignia_parche.dart';
+import '../widgets/insignia_tarjeta.dart';
 import '../widgets/mascots.dart';
 import '../widgets/user_avatar.dart';
 import '../models/user.dart';
@@ -40,6 +39,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
   @override
   void initState() {
     super.initState();
+    _colorTemaController.addListener(_onColorPreviewChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _provider = context.read<AppProvider>();
@@ -61,9 +61,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
     setState(() => _liga = GamificationService.ligaDe(user.puntosTotales));
   }
 
+  void _onColorPreviewChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _provider?.removeListener(_onChange);
+    _colorTemaController.removeListener(_onColorPreviewChanged);
     _nombreController.dispose();
     _colorTemaController.dispose();
     super.dispose();
@@ -77,6 +82,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
       if (m.nombre == u.nombre &&
           m.foto == u.foto &&
           m.fotoLocal == u.fotoLocal &&
+          m.colorTema == u.colorTema &&
           m.puntos == u.puntos &&
           m.puntosTotales == u.puntosTotales &&
           m.nivel == u.nivel &&
@@ -146,6 +152,25 @@ class _PerfilScreenState extends State<PerfilScreen> {
     final app = context.read<AppProvider>();
     final user = app.usuarioActual;
     if (user == null) return const SizedBox.shrink();
+    final nombreParaAvatar = user.nombre.trim();
+    final iniciales = nombreParaAvatar.isEmpty
+        ? '?'
+        : nombreParaAvatar
+              .substring(
+                0,
+                nombreParaAvatar.length < 2 ? nombreParaAvatar.length : 2,
+              )
+              .toUpperCase();
+    final colorAvatar = _editando
+        ? UserAvatar.colorPorClave(_colorTemaController.text) ??
+              UserAvatar.colorDe(user)
+        : UserAvatar.colorDe(user);
+    final fondoAvatar = esOscuro(context)
+        ? Color.lerp(AppColors.superficieOscura, colorAvatar, 0.22)!
+        : Color.lerp(Colors.white, colorAvatar, 0.14)!;
+    final fondoNivel = esOscuro(context)
+        ? Color.lerp(AppColors.superficieOscura, colorAvatar, 0.18)!
+        : Color.lerp(Colors.white, colorAvatar, 0.12)!;
 
     return Scaffold(
       body: SafeArea(
@@ -159,22 +184,57 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     ? 'TU CUARTEL GENERAL'
                     : 'PERFIL DE ${user.nombre.toUpperCase()}',
                 'Mi perfil',
-                icono: Icono3DTipo.persona,
+                actions: [
+                  if (user.esAdmin)
+                    _BotonIcono(icon: Icons.settings, onTap: _irAjustes)
+                  else
+                    Container(
+                      width: 48,
+                      height: 48,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFE0ECE4),
+                          width: 2,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x1A425C4D),
+                            offset: Offset(0, 3),
+                            blurRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: CircleAvatar(
+                        backgroundColor: const Color(0xFFC9F4D6),
+                        child: Text(
+                          iniciales,
+                          style: const TextStyle(
+                            color: AppColors.verde,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: azulFondoTema(context),
+                  color: fondoAvatar,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: _AvatarCard(
                   user: user,
+                  colorAvatar: colorAvatar,
+                  fondoNivel: fondoNivel,
                   onCambiarFoto: user.esAdmin ? _cambiarFoto : null,
                   editando: _editando,
                   onEditar: () => setState(() => _editando = true),
-                  onAjustes: _irAjustes,
-                  onCerrarSesion: () => _cerrarSesion(context),
                   onMascota: _elegirMascota,
                 ),
               ),
@@ -200,6 +260,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 const SizedBox(height: 8),
                 _CastigosSection(userId: user.id!),
               ],
+              const SizedBox(height: 20),
+              DuoButton(
+                label: 'Cerrar sesión',
+                icon: Icons.logout,
+                color: AppColors.rojo,
+                borderColor: AppColors.rojoOscuro,
+                onPressed: () => _cerrarSesion(context),
+              ),
             ],
           ),
         ),
@@ -223,8 +291,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
       final app = context.read<AppProvider>();
       final user = app.usuarioActual;
       if (user == null) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Subiendo foto…')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Subiendo foto…')));
       final local = await PhotoStore.guardarBytes(bytes);
       final url = await UploadClient().subirFoto(bytes, mime: mime);
       if (!mounted) return;
@@ -241,8 +310,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
         user.copyWith(foto: url ?? user.foto, fotoLocal: local),
       );
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('¡Foto actualizada!')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('¡Foto actualizada!')));
       }
     } catch (e) {
       debugPrint('Error al elegir foto: $e');
@@ -282,23 +352,22 @@ class _PerfilScreenState extends State<PerfilScreen> {
   }
 }
 
-/// Cabecera de perfil: acciones solo con icono arriba a la derecha, y foto
-/// centrada con el nombre y su título debajo.
+/// Tarjeta de presentación centrada con avatar, nivel, nombre y acciones.
 class _AvatarCard extends StatelessWidget {
   final User user;
+  final Color colorAvatar;
+  final Color fondoNivel;
   final VoidCallback? onCambiarFoto;
   final bool editando;
   final VoidCallback onEditar;
-  final VoidCallback onAjustes;
-  final VoidCallback onCerrarSesion;
   final VoidCallback? onMascota;
   const _AvatarCard({
     required this.user,
+    required this.colorAvatar,
+    required this.fondoNivel,
     this.onCambiarFoto,
     required this.editando,
     required this.onEditar,
-    required this.onAjustes,
-    required this.onCerrarSesion,
     this.onMascota,
   });
 
@@ -314,7 +383,7 @@ class _AvatarCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Acciones superiores: solo icono, al lado derecho de la pantalla.
+        // Conserva accesibles la edición del perfil y el cambio de mascota.
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -324,18 +393,10 @@ class _AvatarCard extends StatelessWidget {
             ],
             if (mascotaOnTap != null) ...[
               _BotonIcono(icon: Icons.pets, onTap: mascotaOnTap),
-              const SizedBox(width: 8),
             ],
-            _BotonIcono(icon: Icons.settings, onTap: onAjustes),
-            const SizedBox(width: 8),
-            _BotonIcono(
-              icon: Icons.logout,
-              color: AppColors.rojo,
-              onTap: onCerrarSesion,
-            ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         // Foto centrada (admin) o mascota centrada (niño).
         Center(
           child: GestureDetector(
@@ -344,7 +405,30 @@ class _AvatarCard extends StatelessWidget {
                 ? Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      UserAvatar(user: user, radius: 48),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFE0ECE4),
+                            width: 2,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1A425C4D),
+                              offset: Offset(0, 3),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: UserAvatar(
+                          user: user,
+                          radius: 58,
+                          fallbackColor: colorAvatar,
+                          initialsColor: Colors.white,
+                        ),
+                      ),
                       if (onCambiarFoto != null)
                         Positioned(
                           bottom: 0,
@@ -367,17 +451,38 @@ class _AvatarCard extends StatelessWidget {
                         ),
                     ],
                   )
-                : MascotWidget(mascota: mascota, size: 112, flotante: true),
+                : MascotWidget(mascota: mascota, size: 184, flotante: true),
           ),
         ),
         if (!user.esAdmin) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Center(
-            child: Text(
-              'NIVEL ${user.nivel}',
-              style: const TextStyle(
-                color: AppColors.verde,
-                fontWeight: FontWeight.w900,
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: 88,
+                maxWidth: 112,
+                minHeight: 30,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: fondoNivel,
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x262BA8D8),
+                    blurRadius: 4,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'NIVEL ${user.nivel}',
+                style: TextStyle(
+                  color: colorAvatar,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),
@@ -427,27 +532,23 @@ class _AvatarCard extends StatelessWidget {
   }
 }
 
-/// Botón de icono (sin texto) de la cabecera de perfil, con estilo
-/// outlined redondeado; "Cerrar sesión" en rojo.
+/// Botón de icono outlined redondeado para acciones secundarias del perfil.
 class _BotonIcono extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  final Color? color;
-  const _BotonIcono({required this.icon, required this.onTap, this.color});
+  const _BotonIcono({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? textoTema(context);
     return IconButton(
       onPressed: onTap,
       icon: Icon(icon, size: 20),
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
-        foregroundColor: c,
+        foregroundColor: textoTema(context),
         backgroundColor: superficieTema(context),
         side: BorderSide(
-          color:
-              color ?? (esOscuro(context) ? Colors.white24 : AppColors.linea),
+          color: esOscuro(context) ? Colors.white24 : AppColors.linea,
           width: 1.5,
         ),
         padding: EdgeInsets.zero,
@@ -470,50 +571,50 @@ class _MetricasRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = user.esAdmin
-        ? <(String, String, IconData, Color, Widget)>[
+        ? <(String, String, IconData, Color, Color)>[
             (
               'XP',
               '${user.puntosTotales}',
-              Icons.bolt,
+              Icons.bolt_rounded,
               verdeFondoTema(context),
-              Bolt3D(size: 34),
+              AppColors.verde,
             ),
             (
               'Liga',
               liga,
-              Icons.military_tech,
+              Icons.emoji_events_outlined,
               amarilloFondoTema(context),
-              Medal3D(size: 34, tono: medalTonoDe(liga)),
+              AppColors.amarillo,
             ),
             (
               'Racha',
               '${user.racha}',
-              Icons.local_fire_department,
+              Icons.local_fire_department_rounded,
               rojoFondoTema(context),
-              Flame3D(size: 34, racha: user.racha),
+              AppColors.rojo,
             ),
           ]
-        : <(String, String, IconData, Color, Widget)>[
+        : <(String, String, IconData, Color, Color)>[
             (
               'XP',
               '${user.puntosTotales}',
-              Icons.bolt,
-              verdeFondoTema(context),
-              Bolt3D(size: 34),
+              Icons.bolt_rounded,
+              azulFondoTema(context),
+              AppColors.azul,
             ),
             (
               'Racha',
               '${user.racha}',
-              Icons.local_fire_department,
-              rojoFondoTema(context),
-              Flame3D(size: 34, racha: user.racha),
+              Icons.local_fire_department_rounded,
+              amarilloFondoTema(context),
+              AppColors.amarillo,
             ),
             (
               'Liga',
               liga,
-              Icons.military_tech,
-              amarilloFondoTema(context),
-              Medal3D(size: 34, tono: medalTonoDe(liga)),
+              Icons.emoji_events_outlined,
+              verdeFondoTema(context),
+              AppColors.verde,
             ),
           ];
     return Row(
@@ -526,7 +627,7 @@ class _MetricasRow extends StatelessWidget {
               items[i].$2,
               items[i].$3,
               items[i].$4,
-              iconoWidget: items[i].$5,
+              accent: items[i].$5,
             ),
           ),
         ],
@@ -694,20 +795,30 @@ class _MedalleroSectionState extends State<_MedalleroSection> {
         style: TextStyle(color: textoSuaveTema(context)),
       );
     }
-    final logradas = _detalle.where((d) => d.$4).toList();
-    final faltantes = _detalle.where((d) => !d.$4).toList();
+    final logradas = _detalle.where((d) => d.$4).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Insignias (${logradas.length} de ${_detalle.length})',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Mi medallero',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$logradas de ${_detalle.length} insignias',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textoSuaveTema(context),
+                    ),
+                  ),
+                ],
               ),
             ),
             Medal3D(size: 26, tono: MedalTono.oro),
@@ -715,83 +826,31 @@ class _MedalleroSectionState extends State<_MedalleroSection> {
           ],
         ),
         const SizedBox(height: 10),
-        // Dos carruseles horizontales: arriba las logradas, abajo las que
-        // faltan por completar (así el perfil no queda eterno de scroll).
-        _filaCarrusel(
-          titulo: 'Logradas',
-          items: logradas,
-          vacio: 'Aún no has ganado insignias. ¡Sigue así!',
-        ),
-        const SizedBox(height: 16),
-        _filaCarrusel(
-          titulo: 'Por conseguir',
-          items: faltantes,
-          vacio: '¡Ya las tienes todas! 🏆',
-        ),
-      ],
-    );
-  }
-
-  /// Fila horizontal con scroll de parches de insignia (carrusel).
-  Widget _filaCarrusel({
-    required String titulo,
-    required List<(badge_model.Badge, int, int, bool)> items,
-    required String vacio,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Text(
-            '$titulo (${items.length})',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(
-              vacio,
-              style: TextStyle(fontSize: 12, color: textoSuaveTema(context)),
-            ),
-          )
-        else
-          SizedBox(
-            height: 122,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final d = items[i];
-                return SizedBox(
-                  width: 92,
-                  child: CardBox(
-                    margin: EdgeInsets.zero,
-                    color: d.$4
-                        ? amarilloFondoTema(context)
-                        : superficieTema(context),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 8,
-                    ),
-                    child: Center(
-                      child: InsigniaParche(
-                        icono: d.$1.icono,
-                        nombre: d.$1.nombre,
-                        lograda: d.$4,
-                        actual: d.$2,
-                        meta: d.$3,
-                        size: 66,
-                      ),
-                    ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columnas = constraints.maxWidth >= 520 ? 3 : 2;
+            final anchoTarjeta =
+                (constraints.maxWidth - (columnas - 1) * 8) / columnas;
+            final proporcion = (anchoTarjeta / 122).clamp(0.95, 1.7).toDouble();
+            return GridView.count(
+              crossAxisCount: columnas,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: proporcion,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              children: [
+                for (final d in _detalle)
+                  InsigniaTarjeta(
+                    icono: d.$1.icono,
+                    nombre: d.$1.nombre,
+                    lograda: d.$4,
+                    size: 60,
                   ),
-                );
-              },
-            ),
-          ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -852,13 +911,62 @@ class _CastigosSectionState extends State<_CastigosSection> {
     }
 
     if (_castigos.isEmpty) {
-      return CardBox(
-        color: rojoFondoTema(context),
-        child: Text(
-          'Sin castigos activos. ¡Sigue así, lo estás haciendo genial!',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: textoTema(context),
+      return CustomPaint(
+        foregroundPainter: _CastigosEmptyBorder(
+          esOscuro(context) ? const Color(0xFF577B63) : const Color(0xFF9BCDAA),
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: esOscuro(context)
+                      ? const Color(0xFF542E38)
+                      : const Color(0xFFFFE7EC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.close_rounded,
+                  color: esOscuro(context)
+                      ? const Color(0xFFFF8FA3)
+                      : const Color(0xFFE85D75),
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '¡Sin castigos!',
+                      style: TextStyle(
+                        color: textoTema(context),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Sigue así, estás haciendo un gran trabajo.',
+                      style: TextStyle(
+                        color: textoSuaveTema(context),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -952,4 +1060,34 @@ class _CastigosSectionState extends State<_CastigosSection> {
       ],
     );
   }
+}
+
+class _CastigosEmptyBorder extends CustomPainter {
+  final Color color;
+
+  const _CastigosEmptyBorder(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(14)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + 7).clamp(0.0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += 12;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CastigosEmptyBorder oldDelegate) =>
+      oldDelegate.color != color;
 }

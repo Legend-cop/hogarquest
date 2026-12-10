@@ -42,6 +42,11 @@ class BarChart extends StatefulWidget {
   final double barHeight;
   final String Function(DateTime)? labelFor;
   final String Function(int)? valueLabel;
+  final bool solidBars;
+  final bool flatBottomBars;
+  final bool showBaseline;
+  final double? slotWidth;
+  final bool sparseLabels;
 
   /// Índice de la barra que representa el día de hoy (se resalta y se etiqueta
   /// como "Hoy"). Si es null, ninguna barra se resalta.
@@ -55,6 +60,11 @@ class BarChart extends StatefulWidget {
     this.barHeight = 90,
     this.labelFor,
     this.valueLabel,
+    this.solidBars = false,
+    this.flatBottomBars = false,
+    this.showBaseline = false,
+    this.slotWidth,
+    this.sparseLabels = false,
     this.highlightIndex,
   });
 
@@ -91,7 +101,7 @@ class _BarChartState extends State<BarChart> {
     // Opción B: ancho fijo por barra + scroll horizontal. Así cada etiqueta
     // tiene espacio suficiente (los números de 2 cifras ya no se parten) y el
     // usuario desliza para ver los 30 días.
-    final slot = widget.data.length > 14 ? 30.0 : 44.0;
+    final slot = widget.slotWidth ?? (widget.data.length > 14 ? 30.0 : 44.0);
     final total = widget.data.length * slot;
 
     Widget barra(int i) => SizedBox(
@@ -139,10 +149,16 @@ class _BarChartState extends State<BarChart> {
                       decoration: BoxDecoration(
                         color: _seleccionado == i
                             ? widget.color
-                            : (i == widget.highlightIndex
+                            : (widget.solidBars
+                                  ? widget.color
+                                  : i == widget.highlightIndex
                                   ? widget.color.withValues(alpha: 0.9)
                                   : widget.color.withValues(alpha: 0.5)),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: widget.flatBottomBars
+                            ? const BorderRadius.vertical(
+                                top: Radius.circular(6),
+                              )
+                            : BorderRadius.circular(6),
                       ),
                     );
                   },
@@ -157,7 +173,12 @@ class _BarChartState extends State<BarChart> {
     Widget etiqueta(int i) => SizedBox(
       width: slot,
       child: Text(
-        i == widget.highlightIndex
+        widget.sparseLabels &&
+                i != 0 &&
+                i != widget.data.length ~/ 2 &&
+                i != widget.data.length - 1
+            ? ''
+            : i == widget.highlightIndex
             ? 'Hoy'
             : (widget.labelFor?.call(widget.data[i].$1) ??
                   widget.data[i].$1.day.toString()),
@@ -193,6 +214,13 @@ class _BarChartState extends State<BarChart> {
                 ],
               ),
             ),
+            if (widget.showBaseline)
+              Container(
+                height: 1,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white24
+                    : const Color(0xFFD4E5DA),
+              ),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -206,8 +234,7 @@ class _BarChartState extends State<BarChart> {
   }
 
   double _barWidth(double slot) {
-    final ancho = MediaQuery.of(context).size.width;
-    return ancho > 700 ? 22 : (slot - 8).clamp(8.0, 22.0);
+    return min(22.0, max(8.0, slot - 8));
   }
 }
 
@@ -299,6 +326,8 @@ class StreakHeatmap extends StatelessWidget {
   final Color color;
   final bool mostrarLeyenda;
   final bool mostrarDias;
+  final double tamanoCelda;
+  final double espacioCeldas;
 
   const StreakHeatmap({
     super.key,
@@ -307,6 +336,8 @@ class StreakHeatmap extends StatelessWidget {
     this.color = AppColors.verde,
     this.mostrarLeyenda = true,
     this.mostrarDias = true,
+    this.tamanoCelda = 13,
+    this.espacioCeldas = 1.5,
   });
 
   static int _nivel(int p) {
@@ -318,7 +349,7 @@ class StreakHeatmap extends StatelessWidget {
   }
 
   Color _colorNivel(int n) {
-    if (n == 0) return Colors.grey.withValues(alpha: 0.18);
+    if (n == 0) return color.withValues(alpha: 0.1);
     return color.withValues(alpha: 0.3 + n * 0.18);
   }
 
@@ -331,9 +362,8 @@ class StreakHeatmap extends StatelessWidget {
 
     final hoy = DateTime.now();
     final hoyD = DateTime(hoy.year, hoy.month, hoy.day);
-    final inicio = hoyD.subtract(Duration(days: 7 * semanas - 1));
-    final desplaz = (inicio.weekday - 1) % 7;
-    final start = inicio.subtract(Duration(days: desplaz));
+    final inicioSemana = hoyD.subtract(Duration(days: hoyD.weekday - 1));
+    final start = inicioSemana.subtract(Duration(days: 7 * (semanas - 1)));
 
     final columnas = <Widget>[];
     DateTime cur = start;
@@ -346,12 +376,14 @@ class StreakHeatmap extends StatelessWidget {
         final n = despues ? -1 : _nivel(p);
         celdas.add(
           Container(
-            width: 13,
-            height: 13,
-            margin: const EdgeInsets.all(1.5),
+            width: tamanoCelda,
+            height: tamanoCelda,
+            margin: EdgeInsets.all(espacioCeldas / 2),
             decoration: BoxDecoration(
               color: n < 0 ? Colors.transparent : _colorNivel(n),
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(
+                (tamanoCelda * 0.22).clamp(3.0, 9.0),
+              ),
             ),
           ),
         );

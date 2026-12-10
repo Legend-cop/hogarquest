@@ -42,6 +42,9 @@ class AppProvider extends ChangeNotifier {
   bool _adminDesbloqueado = false;
   bool _ninoDesbloqueado = false;
   bool _aprobacionPendiente = false;
+  String? _cuentaPendienteNombre;
+  String? _cuentaPendienteRol;
+  String? _cuentaPendienteIdToken;
   Timer? _approvalPoll;
 
   User? get usuarioActual => _usuarioActual;
@@ -52,6 +55,10 @@ class AppProvider extends ChangeNotifier {
   bool get ninoDesbloqueado => _ninoDesbloqueado;
   bool get sinConexion => _sinConexion;
   bool get aprobacionPendiente => _aprobacionPendiente;
+  bool get requiereConfigurarHogar =>
+      _cuentaPendienteNombre != null && _cuentaPendienteRol != null;
+  String? get cuentaPendienteNombre => _cuentaPendienteNombre;
+  String? get cuentaPendienteRol => _cuentaPendienteRol;
   Future<String?> get familyCode => _db.familyCode;
   List<User> get listaUsuarios => _usuarios;
   List<User> _usuarios = [];
@@ -313,6 +320,7 @@ class AppProvider extends ChangeNotifier {
     _bloqueadoHasta = null;
     _usuarioActual = user;
     _aprobacionPendiente = false;
+    _limpiarCuentaPendiente();
     _adminDesbloqueado = false;
     // Login explícito con contraseña: ya se autenticó, no se pide huella.
     _ninoDesbloqueado = true;
@@ -324,27 +332,77 @@ class AppProvider extends ChangeNotifier {
     unawaited(_posLogin(user.id!));
   }
 
-  Future<Map<String, dynamic>?> loginWithGoogle(String idToken) async {
-    final response = await _db.loginWithGoogle(idToken);
+  Future<Map<String, dynamic>?> loginWithFirebaseToken(String idToken) async {
+    final response = await _db.loginWithFirebaseToken(idToken);
     if (response?['ok'] == true && response?['user'] is Map) {
       final userMap = Map<String, Object?>.from(response!['user'] as Map);
       final user = User.fromMap(userMap);
       await _activarSesionUsuario(user);
+    } else {
+      _actualizarCuentaPendiente(response, idToken);
     }
     return response;
   }
 
-  Future<Map<String, dynamic>?> createFamilyWithGoogle({
+  Future<Map<String, dynamic>?> registerAccountWithFirebase({
+    required String idToken,
+    required String userName,
+    required String role,
+  }) async {
+    final response = await _db.registerAccount(
+      idToken: idToken,
+      userName: userName,
+      role: role,
+    );
+    _actualizarCuentaPendiente(response, idToken);
+    return response;
+  }
+
+  void _actualizarCuentaPendiente(
+    Map<String, dynamic>? response,
+    String idToken,
+  ) {
+    final account = response?['account'];
+    if (response?['status'] != 'setup_required' || account is! Map) return;
+    final accountMap = Map<String, Object?>.from(account);
+    final nombre = accountMap['nombre'];
+    final rol = accountMap['rol'];
+    if (nombre is! String ||
+        rol is! String ||
+        (rol != 'admin' && rol != 'integrante')) {
+      return;
+    }
+    _cuentaPendienteNombre = nombre;
+    _cuentaPendienteRol = rol;
+    _cuentaPendienteIdToken = idToken;
+    notifyListeners();
+  }
+
+  void _limpiarCuentaPendiente() {
+    _cuentaPendienteNombre = null;
+    _cuentaPendienteRol = null;
+    _cuentaPendienteIdToken = null;
+  }
+
+  String? get cuentaPendienteIdToken => _cuentaPendienteIdToken;
+
+  void salirDeConfiguracionHogar() {
+    _limpiarCuentaPendiente();
+    notifyListeners();
+  }
+
+  Future<Map<String, dynamic>?> createFamilyWithFirebaseToken({
     required String idToken,
     required String userName,
     required String familyName,
   }) async {
-    final response = await _db.createFamilyWithGoogle(
+    final response = await _db.createFamilyWithFirebaseToken(
       idToken: idToken,
       userName: userName,
       familyName: familyName,
     );
     if (response?['ok'] == true && response?['user'] is Map) {
+      _limpiarCuentaPendiente();
       final user = User.fromMap(
         Map<String, Object?>.from(response!['user'] as Map),
       );
@@ -366,6 +424,7 @@ class AppProvider extends ChangeNotifier {
       idToken: idToken,
     );
     if (response?['ok'] == true && response?['user'] is Map) {
+      _limpiarCuentaPendiente();
       _aprobacionPendiente = true;
       _iniciarPollAprobacion();
       final userId = (response!['user'] as Map)['id'];
@@ -541,6 +600,14 @@ class AppProvider extends ChangeNotifier {
     required String password,
     String rol = 'integrante',
   }) async {
+    if (rol == 'admin') {
+      final administradores = (await _db.getUsuarios())
+          .where((usuario) => usuario.esAdmin)
+          .length;
+      if (administradores >= 2) {
+        throw StateError('El hogar ya tiene el máximo de dos administradores.');
+      }
+    }
     final u = User(
       nombre: nombre,
       avatar: avatar,
@@ -993,6 +1060,17 @@ class AppProvider extends ChangeNotifier {
     return pendientes;
   }
 
+  Future<bool> tieneTareasVencidas(int usuarioId) async {
+    final tareas = await tareasConAsignacionDe(usuarioId);
+    final ahora = DateTime.now();
+    return tareas.any((registro) {
+      final (tarea, asignacion) = registro;
+      if (asignacion.completada || asignacion.aprobada) return false;
+      final vencimiento = _fechaVencimiento(tarea);
+      return vencimiento != null && vencimiento.isBefore(ahora);
+    });
+  }
+
   Future<List<(Task, Assignment, User)>> pendientesDeAprobacion() async {
     final asignaciones = await _db.getAsignacionesPorAprobar();
     final result = <(Task, Assignment, User)>[];
@@ -1047,7 +1125,16 @@ class AppProvider extends ChangeNotifier {
 
   Future<bool> canjearRecompensa(Reward r) async {
     final user = _usuarioActual!;
-    if (user.puntos < r.costoPuntos) return false;
+    _error = null;
+    if (await tieneTareasVencidas(user.id!)) {
+      _error =
+          'Tienes tareas vencidas. Complétalas para poder canjear recompensas.';
+      return false;
+    }
+    if (user.puntos < r.costoPuntos) {
+      _error = 'No tienes suficientes puntos para este premio.';
+      return false;
+    }
     final nuevosPuntos = user.puntos - r.costoPuntos;
     await _db.updateUsuario(
       user.copyWith(
@@ -1236,6 +1323,36 @@ class AppProvider extends ChangeNotifier {
     ).add(const Duration(days: 1));
     final aps = await _db.getAsignacionesAprobadasEnRango(inicio, fin);
     return _agruparPuntosPorDia(aps, dias: dias, inicio: inicio);
+  }
+
+  /// Asignaciones aprobadas por día de toda la familia.
+  Future<List<(DateTime, int)>> aprobacionesPorDiaGlobal({int dias = 7}) async {
+    final hoy = DateTime.now();
+    final inicio = DateTime(
+      hoy.year,
+      hoy.month,
+      hoy.day,
+    ).subtract(Duration(days: dias - 1));
+    final fin = DateTime(
+      hoy.year,
+      hoy.month,
+      hoy.day,
+    ).add(const Duration(days: 1));
+    final asignaciones = await _db.getAsignacionesAprobadasEnRango(inicio, fin);
+    final porDia = <DateTime, int>{};
+    for (final asignacion in asignaciones) {
+      final fecha = asignacion.fechaAprobada?.toLocal();
+      if (fecha == null) continue;
+      final dia = DateTime(fecha.year, fecha.month, fecha.day);
+      porDia[dia] = (porDia[dia] ?? 0) + 1;
+    }
+    return [
+      for (var i = 0; i < dias; i++)
+        (
+          inicio.add(Duration(days: i)),
+          porDia[inicio.add(Duration(days: i))] ?? 0,
+        ),
+    ];
   }
 
   Future<List<(DateTime, int)>> _agruparPuntosPorDia(

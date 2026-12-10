@@ -11,8 +11,6 @@ import '../services/mascota_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/aviso_robo.dart';
 import '../widgets/confetti.dart';
-import '../widgets/hq_logo.dart';
-import '../widgets/icono3d.dart';
 import '../widgets/mascots.dart';
 import '../widgets/playful_motion.dart';
 import 'inicio_screen.dart';
@@ -26,6 +24,12 @@ import 'tareas_screen.dart';
 /// para poder saltar de tab desde el dashboard.
 class ControlPestanas {
   static final ValueNotifier<int> index = ValueNotifier<int>(0);
+  static final ValueNotifier<int> segmentoTareasAdmin = ValueNotifier<int>(0);
+
+  static void abrirTareas({bool mostrarAprobaciones = false}) {
+    segmentoTareasAdmin.value = mostrarAprobaciones ? 3 : 0;
+    index.value = 1;
+  }
 
   /// Índice de la pestaña Premios según el rol (admin: 5 pestañas,
   /// niño: 6 con Retos propio).
@@ -98,9 +102,9 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     lanzarConfeti(context);
     unawaited(CelebrationService.instance.success());
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('¡Bono diario! +$bono puntos 🎁')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('¡Bono diario! +$bono puntos 🎁')));
   }
 
   @override
@@ -264,8 +268,8 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           final n = (await _provider.tareasPendientesDeHoy(user.id!)).length;
           texto = n > 0
               ? (rnd.nextBool()
-                  ? 'Empieza por la más fácil, ¡tú puedes! 🚀'
-                  : '¡$n por hacer! Cada una suma puntos ✨')
+                    ? 'Empieza por la más fácil, ¡tú puedes! 🚀'
+                    : '¡$n por hacer! Cada una suma puntos ✨')
               : 'Sin tareas pendientes. ¡A descansar! 😴';
           break;
         case 2: // Retos
@@ -288,8 +292,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           } else if (idx == 0) {
             texto = '¡Vas líder de la semana! 👑';
           } else {
-            texto =
-                'Vas #${idx + 1} esta semana. ¡Vamos por el 1er puesto! 🏅';
+            texto = 'Vas #${idx + 1} esta semana. ¡Vamos por el 1er puesto! 🏅';
           }
           break;
         case 4: // Premios
@@ -342,54 +345,55 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     final destinations = esAdmin
         ? const [
             NavigationDestination(
-              icon: HqLogo(size: 24),
+              icon: Icon(Icons.home_outlined),
               label: 'Inicio',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.check, size: 26),
+              icon: Icon(Icons.calendar_month_outlined),
               label: 'Tareas',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.estrella, size: 26),
+              icon: Icon(Icons.emoji_events_outlined),
               label: 'Ranking',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.regalo, size: 26),
+              icon: Icon(Icons.card_giftcard),
               label: 'Premios',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.persona, size: 26),
+              icon: Icon(Icons.person_outline_rounded),
               label: 'Perfil',
             ),
           ]
         : const [
             NavigationDestination(
-              icon: HqLogo(size: 24),
+              icon: Icon(Icons.home_outlined),
               label: 'Inicio',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.check, size: 26),
+              icon: Icon(Icons.check_rounded),
               label: 'Tareas',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.bandera, size: 26),
+              icon: Icon(Icons.flag_outlined),
               label: 'Retos',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.estrella, size: 26),
+              icon: Icon(Icons.bar_chart_outlined),
               label: 'Ranking',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.regalo, size: 26),
+              icon: Icon(Icons.card_giftcard_outlined),
               label: 'Premios',
             ),
             NavigationDestination(
-              icon: Icono3D(tipo: Icono3DTipo.persona, size: 26),
+              icon: Icon(Icons.person_outline_rounded),
               label: 'Perfil',
             ),
           ];
 
-    return Scaffold(
+    final theme = Theme.of(context);
+    final shell = Scaffold(
       body: Stack(
         children: [
           SafeArea(
@@ -425,8 +429,9 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
                     flotante: true,
                     globo: _globo,
                     globoAccion: _globoAccion,
-                    onGloboAccion:
-                        _globoIr == null ? null : () => _globoIr?.call(),
+                    onGloboAccion: _globoIr == null
+                        ? null
+                        : () => _globoIr?.call(),
                   ),
                 ),
               ),
@@ -446,10 +451,126 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
             ),
           ),
         ),
-        child: NavigationBar(
-          selectedIndex: _index.clamp(0, destinations.length - 1),
-          onDestinationSelected: _cambiarTab,
-          destinations: destinations,
+        child: esAdmin
+            ? _HqBottomNavigationBar(
+                selectedIndex: _index.clamp(0, destinations.length - 1),
+                destinations: destinations,
+                onDestinationSelected: _cambiarTab,
+              )
+            : _HqBottomNavigationBar(
+                selectedIndex: _index.clamp(0, destinations.length - 1),
+                destinations: destinations,
+                onDestinationSelected: _cambiarTab,
+              ),
+      ),
+    );
+    if (esAdmin) return shell;
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamily: 'Outfit'),
+        primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'Outfit'),
+        extensions: [
+          ...theme.extensions.values.where(
+            (extension) => extension is! HqTypographyTheme,
+          ),
+          const HqTypographyTheme(interfazInfantil: true),
+        ],
+      ),
+      child: shell,
+    );
+  }
+}
+
+class _HqBottomNavigationBar extends StatelessWidget {
+  final int selectedIndex;
+  final List<NavigationDestination> destinations;
+  final ValueChanged<int> onDestinationSelected;
+
+  const _HqBottomNavigationBar({
+    required this.selectedIndex,
+    required this.destinations,
+    required this.onDestinationSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final esInfantil = esInterfazInfantil(context);
+    final selectedColor = isDark ? Colors.white : AppColors.verdeProfundo;
+    final idleColor = isDark ? Colors.white70 : AppColors.grisMedio;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: SizedBox(
+          height: 68,
+          child: Row(
+            children: List.generate(destinations.length, (index) {
+              final destination = destinations[index];
+              final selected = index == selectedIndex;
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => onDestinationSelected(index),
+                      borderRadius: BorderRadius.circular(16),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOut,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.verde
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: selected
+                              ? [
+                                  BoxShadow(
+                                    color: AppColors.verdeProfundo.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconTheme(
+                              data: IconThemeData(
+                                color: selected ? selectedColor : idleColor,
+                                size: 24,
+                              ),
+                              child: selected
+                                  ? (destination.selectedIcon ??
+                                        destination.icon)
+                                  : destination.icon,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              destination.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected ? selectedColor : idleColor,
+                                fontSize: 10,
+                                fontWeight: selected || esInfantil
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );

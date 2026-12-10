@@ -36,6 +36,43 @@ test('username identities bind to one existing family member only', () => {
   assert.equal(store.getByUid('uid-google').member.userId, 5);
 });
 
+test('pending account registration is idempotent and survives store reload', () => {
+  const store = new FamilyStore([migrateLegacyDatabase(legacyData())]);
+  const account = store.registerAccount({
+    uid: 'uid-pending',
+    name: '  Leo  ',
+    role: 'integrante',
+    now: 123,
+  });
+  assert.deepEqual(account, {
+    uid: 'uid-pending',
+    nombre: 'Leo',
+    rol: 'integrante',
+    createdAt: 123,
+  });
+  assert.equal(
+    store.registerAccount({
+      uid: 'uid-pending',
+      name: 'Leo',
+      role: 'integrante',
+    }),
+    account,
+  );
+  assert.throws(
+    () =>
+      store.registerAccount({
+        uid: 'uid-pending',
+        name: 'Leo',
+        role: 'admin',
+      }),
+    /otros datos/,
+  );
+  const restored = new FamilyStore(store.list(), store.listPendingAccounts());
+  assert.deepEqual(restored.getPendingAccount('uid-pending'), account);
+  assert.equal(restored.removePendingAccount('uid-pending'), true);
+  assert.equal(restored.getPendingAccount('uid-pending'), null);
+});
+
 test('only an approved admin can issue an invitation', () => {
   const family = migrateLegacyDatabase(legacyData());
   const store = new FamilyStore([family]);
@@ -56,6 +93,45 @@ test('only an approved admin can issue an invitation', () => {
   assert.equal(code.length, 10);
   assert.equal(family.invitations[0].status, 'issued');
   assert.equal(family.invitations[0].codeHash.includes(code), false);
+});
+
+test('only an approved admin can create accounts and a home has at most two admins', () => {
+  const family = migrateLegacyDatabase(legacyData());
+  const store = new FamilyStore([family]);
+  assert.throws(() =>
+    store.addMember({
+      familyId: family.id,
+      createdBy: 2,
+      userId: 6,
+      role: 'admin',
+    }),
+  );
+  const coparent = store.addMember({
+    familyId: family.id,
+    createdBy: 5,
+    userId: 6,
+    role: 'admin',
+  });
+  assert.equal(coparent.role, 'admin');
+  assert.throws(
+    () =>
+      store.addMember({
+        familyId: family.id,
+        createdBy: 5,
+        userId: 7,
+        role: 'admin',
+      }),
+    /máximo de dos administradores/,
+  );
+  assert.equal(
+    store.addMember({
+      familyId: family.id,
+      createdBy: 5,
+      userId: 7,
+      role: 'integrante',
+    }).role,
+    'integrante',
+  );
 });
 
 test('invitation claim creates a pending member with a fixed child role', () => {

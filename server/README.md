@@ -74,10 +74,16 @@ el entorno del servicio:
 - `MONGODB_URI`: recomendado para conservar los hogares y sus invitaciones entre
   redespliegues.
 
-En Firebase Console habilita **Authentication → Google**. Asegúrate de que las
-opciones de Firebase de Android/Web y sus clientes OAuth correspondan a los
-paquetes y dominios donde se publica la app. Google Sign-In está disponible en
-Android y Web; en Windows se mantiene el acceso por código de familia y PIN.
+En Firebase Console habilita **Authentication → Google** y **Correo
+electrónico/contraseña**. Asegúrate de que las opciones de Firebase de
+Android/Web y sus clientes OAuth correspondan a los paquetes y dominios donde
+se publica la app. El registro con correo y Google está disponible en Android
+y Web; en Windows se mantiene el acceso por código de familia y PIN.
+
+El registro guarda primero la cuenta y su rol. Después de iniciar sesión con
+Google, los padres crean el hogar y los hijos solicitan unirse con el código de
+invitación; las cuentas que aún no completan este paso se conservan en el
+almacenamiento local o en MongoDB y pueden retomarlo al volver a iniciar sesión.
 
 El primer arranque migra la base existente como el hogar inicial y conserva su
 código de hogar; en almacenamiento local crea una copia `.pre-family-migration.bak`.

@@ -2164,7 +2164,7 @@ Widget insignia3D(String icono, {double size = 28, bool animar = true}) {
       return Flame3D(size: size, animar: animar);
     case 'flash_on':
       return Bolt3D(size: size, animar: animar);
-    case 'schedule':
+    case 'schedule' || 'calendar_month' || 'calendar_today':
       return Clock3D(size: size, animar: animar);
     case 'task_alt':
       return ClipboardCheck3D(size: size);
@@ -2176,29 +2176,29 @@ Widget insignia3D(String icono, {double size = 28, bool animar = true}) {
       return Meal3D(size: size, animar: animar);
     case 'inventory_2':
       return Box3D(size: size, animar: animar);
-    case 'star':
+    case 'star' || 'estrella':
       return Icono3D(tipo: Icono3DTipo.estrella, size: size);
-    case 'favorite':
+    case 'favorite' || 'corazon':
       return Icono3D(tipo: Icono3DTipo.corazon, size: size);
-    case 'school':
+    case 'school' || 'birrete':
       return Icono3D(tipo: Icono3DTipo.birrete, size: size);
-    case 'menu_book':
+    case 'menu_book' || 'libro':
       return Icono3D(tipo: Icono3DTipo.libro, size: size);
-    case 'handshake':
+    case 'handshake' || 'apreton':
       return Icono3D(tipo: Icono3DTipo.apreton, size: size);
-    case 'flag':
+    case 'flag' || 'bandera':
       return Icono3D(tipo: Icono3DTipo.bandera, size: size);
-    case 'check_circle':
+    case 'check_circle' || 'check':
       return Icono3D(tipo: Icono3DTipo.check, size: size);
     case 'checklist':
       return Icono3D(tipo: Icono3DTipo.checklist, size: size);
-    case 'home':
+    case 'home' || 'casita':
       return Icono3D(tipo: Icono3DTipo.casita, size: size);
-    case 'gift':
+    case 'gift' || 'regalo':
       return Icono3D(tipo: Icono3DTipo.regalo, size: size);
-    case 'key':
+    case 'key' || 'llave':
       return Icono3D(tipo: Icono3DTipo.llave, size: size);
-    case 'park':
+    case 'park' || 'planta':
       return Icono3D(tipo: Icono3DTipo.planta, size: size);
     case 'emoji_events':
     default:

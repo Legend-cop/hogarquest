@@ -16,12 +16,16 @@ class UserAvatar extends StatefulWidget {
     this.radius = 20,
     this.foto,
     this.fotoLocal,
+    this.fallbackColor,
+    this.initialsColor,
   });
 
   final User user;
   final double radius;
   final String? foto;
   final String? fotoLocal;
+  final Color? fallbackColor;
+  final Color? initialsColor;
 
   /// Color estable por nombre, para que cada persona siempre tenga el mismo.
   static const _paleta = [
@@ -126,13 +130,13 @@ class _UserAvatarState extends State<UserAvatar> {
     final nombre = widget.user.nombre;
     return CircleAvatar(
       radius: widget.radius,
-      backgroundColor: UserAvatar.colorDe(widget.user),
+      backgroundColor: widget.fallbackColor ?? UserAvatar.colorDe(widget.user),
       child: Text(
         UserAvatar.iniciales(nombre),
         style: TextStyle(
           fontSize: widget.radius * 0.8,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: widget.initialsColor ?? Colors.white,
         ),
       ),
     );

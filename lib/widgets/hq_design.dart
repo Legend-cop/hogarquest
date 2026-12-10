@@ -85,57 +85,88 @@ class CardBox extends StatelessWidget {
   }
 }
 
-/// Métrica compacta con fondo pastel, icono 3D animado (o el de Material
-/// como respaldo), valor 22 w900 y etiqueta 12 w700 centrada.
+/// Métrica con fondo pastel, acento superior y texto alineado a la izquierda.
 class MetricCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
   final Color bg;
-  final Widget? iconoWidget;
+  final Color accent;
   const MetricCard(
     this.label,
     this.value,
     this.icon,
     this.bg, {
     super.key,
-    this.iconoWidget,
+    required this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Fondo pastel en claro y fondo profundo en oscuro: la tinta sigue el
-    // tema (grisOscuro en claro, blanco en oscuro) para no perderse.
     final tinta = textoTema(context);
     return Container(
-      padding: const EdgeInsets.all(12),
+      height: 108,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          iconoWidget ?? Icon(icon, color: tinta),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              color: tinta,
-            ),
-          ),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: tinta,
-            ),
+        border: Border.all(color: accent.withValues(alpha: 0.2)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14354D42),
+            offset: Offset(0, 5),
+            blurRadius: 0,
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 4,
+              child: ColoredBox(color: accent),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: accent, size: 26),
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        value,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: tinta,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: tinta,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -186,45 +217,59 @@ class PillSegment extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: isDark
             ? AppColors.verde.withValues(alpha: 0.15)
             : AppColors.verdeFondo,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: index == i
-                        ? (isDark
-                              ? AppColors.superficieOscura
-                              : Colors.white)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(items[i].icon, size: 16),
-                      const SizedBox(width: 8),
-                      Text(
-                        items[i].label,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(i),
+                    child: Container(
+                      height: 60,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: index == i
+                            ? (isDark
+                                  ? AppColors.superficieOscura
+                                  : Colors.white)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(items[i].icon, size: 16),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              items[i].label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -287,7 +332,10 @@ class ReferenciaTitulo extends StatelessWidget {
       child: actions.isEmpty
           ? conIcono
           : Row(
-              children: [Expanded(child: conIcono), ...actions],
+              children: [
+                Expanded(child: conIcono),
+                ...actions,
+              ],
             ),
     );
   }
@@ -373,9 +421,7 @@ class CancelarButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(color: sombra, offset: const Offset(0, 4)),
-            ],
+            boxShadow: [BoxShadow(color: sombra, offset: const Offset(0, 4))],
           ),
           child: Row(
             mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,

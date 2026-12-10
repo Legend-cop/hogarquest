@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import 'screens/integrantes_screen.dart';
 import 'screens/navegacion_principal.dart';
 import 'screens/nino_gate_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/household_setup_screen.dart';
 import 'screens/pin_gate_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/biometria_service.dart';
@@ -44,7 +46,7 @@ void main() async {
       options: kIsWeb ? DefaultFirebaseOptions.web : null,
     );
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    await PushService.instance.inicializar();
+    unawaited(PushService.instance.inicializar());
   } catch (e) {
     // Sin config de Firebase (aún) la app funciona con notificaciones locales.
     debugPrint('[Firebase] init omitido: $e');
@@ -53,9 +55,10 @@ void main() async {
   await HapticsService.cargar();
   await MascotaService.cargar();
   await BiometriaService.cargar();
-  // Precarga Nunito para evitar el flash con la fuente fallback al arrancar.
+  // Precarga las tipografías de la app para evitar el flash con la fuente fallback.
   try {
-    GoogleFonts.getFont('Nunito');
+    GoogleFonts.getFont('Figtree');
+    GoogleFonts.getFont('Outfit');
   } catch (_) {
     // Sin conexión: la app arranca igual con la fuente por defecto.
   }
@@ -161,6 +164,9 @@ class _Root extends StatelessWidget {
       );
     }
     if (app.cargando) return const SplashScreen();
+    if (app.requiereConfigurarHogar) {
+      return const HouseholdSetupScreen();
+    }
     final u = app.usuarioActual;
     if (u == null) return const LoginScreen();
     if (u.esAdmin && u.pin.isNotEmpty && !app.adminDesbloqueado) {
