@@ -47,9 +47,9 @@ class _ColorAvatarPickerState extends State<ColorAvatarPicker> {
       children: [
         Text(
           widget.label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -74,6 +74,7 @@ class _ColorAvatarPickerState extends State<ColorAvatarPicker> {
 
   Widget _chip(String nombre, bool seleccionado) {
     final color = UserAvatar.colorPorClave(nombre) ?? Colors.grey;
+    final etiqueta = nombre.replaceAll('_', ' ');
     return Material(
       color: color,
       borderRadius: BorderRadius.circular(20),
@@ -96,7 +97,7 @@ class _ColorAvatarPickerState extends State<ColorAvatarPicker> {
                 const SizedBox(width: 4),
               ],
               Text(
-                nombre[0].toUpperCase() + nombre.substring(1),
+                etiqueta[0].toUpperCase() + etiqueta.substring(1),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,

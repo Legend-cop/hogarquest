@@ -8,8 +8,10 @@ class User {
   final DateTime? fechaNacimiento;
   final String colorTema;
   final int nivel;
+
   /// Saldo de monedas que puede gastar en el catálogo de recompensas.
   final int puntos;
+
   /// Experiencia acumulada; no disminuye al canjear ni recibir castigos.
   final int puntosTotales;
   final int racha;
@@ -81,6 +83,14 @@ class User {
     'cian',
     'rosado',
     'cafe',
+    'amarillo',
+    'turquesa',
+    'lima',
+    'coral',
+    'azul_marino',
+    'gris',
+    'terracota',
+    'indigo',
   ];
 
   /// Normaliza el color guardado (ej: 'Rojo', 'Café', 'cafe') a una clave.

@@ -908,6 +908,64 @@ class _CastigosSectionState extends State<_CastigosSection> {
     return lista;
   }
 
+  Widget _sinCastigosCard(BuildContext context) => CustomPaint(
+    foregroundPainter: _CastigosEmptyBorder(
+      esOscuro(context)
+          ? AppColors.grisMedio.withValues(alpha: 0.55)
+          : AppColors.linea,
+    ),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: rosaFondoTema(context),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              lucide.LucideIcons.x,
+              color: esOscuro(context) ? Colors.redAccent : AppColors.rojo,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sin castigos activos',
+                  style: TextStyle(
+                    color: textoTema(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '¡Sigue así, lo estás haciendo genial!',
+                  style: TextStyle(
+                    color: textoSuaveTema(context),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (_cargando) {
@@ -915,63 +973,7 @@ class _CastigosSectionState extends State<_CastigosSection> {
     }
 
     if (_castigos.isEmpty) {
-      return CustomPaint(
-        foregroundPainter: _CastigosEmptyBorder(
-          esOscuro(context)
-              ? AppColors.grisMedio.withValues(alpha: 0.55)
-              : AppColors.linea,
-        ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: rosaFondoTema(context),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  lucide.LucideIcons.x,
-                  color: esOscuro(context) ? Colors.redAccent : AppColors.rojo,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sin castigos activos',
-                      style: TextStyle(
-                        color: textoTema(context),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '¡Sigue así, lo estás haciendo genial!',
-                      style: TextStyle(
-                        color: textoSuaveTema(context),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return _sinCastigosCard(context);
     }
 
     final lista = _filtrados;
@@ -1027,16 +1029,7 @@ class _CastigosSectionState extends State<_CastigosSection> {
         else
           const SizedBox(height: 8),
         if (lista.isEmpty)
-          CardBox(
-            color: rojoFondoTema(context),
-            child: Text(
-              'Sin castigos en este periodo. 🎉',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: textoTema(context),
-              ),
-            ),
-          )
+          _sinCastigosCard(context)
         else ...[
           for (final c in visibles)
             CardBox(

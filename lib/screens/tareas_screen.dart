@@ -3852,17 +3852,7 @@ class _MiniTaskCard extends StatelessWidget {
     final colorIcono = Color(CategoriaTarea.colorDe(task.categoria));
 
     final Widget trailing;
-    if (assignment.completada) {
-      trailing = Chip(
-        label: const Text('EN REVISIÓN'),
-        backgroundColor: amarilloFondoTema(context),
-        labelStyle: TextStyle(
-          color: textoTema(context),
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-    } else if (bloqueada) {
+    if (bloqueada) {
       trailing = Chip(
         label: const Text('BLOQUEADA'),
         backgroundColor: isDark ? Colors.white10 : AppColors.linea,
@@ -3985,7 +3975,9 @@ class _MiniTaskCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (!assignment.completada && !bloqueada)
+          if (assignment.completada)
+            const _TaskReviewStatus()
+          else if (!bloqueada)
             _TaskCompletionButton(onPressed: onCompletada)
           else
             Align(alignment: Alignment.centerLeft, child: trailing),
@@ -4069,6 +4061,47 @@ class _TaskCompletionButton extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskReviewStatus extends StatelessWidget {
+  const _TaskReviewStatus();
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Color(0xFFFFB0BF);
+    const sombra = Color(0xFFE18D9F);
+    const texto = Color(0xFF917780);
+    return Semantics(
+      label: 'Tarea en revisión',
+      child: Container(
+        height: 52,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: sombra, offset: Offset(0, 4))],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(lucide.LucideIcons.shieldCheck, size: 18, color: texto),
+            const SizedBox(width: 8),
+            Text(
+              'EN REVISIÓN',
+              style: TextStyle(
+                color: texto,
+                fontSize: 14,
+                fontWeight: esInterfazInfantil(context)
+                    ? FontWeight.w800
+                    : FontWeight.w900,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ],
         ),
       ),
     );

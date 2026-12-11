@@ -27,6 +27,8 @@ class UserAvatar extends StatefulWidget {
   final Color? fallbackColor;
   final Color? initialsColor;
 
+  static const int _coloresOriginales = 8;
+
   /// Color estable por nombre, para que cada persona siempre tenga el mismo.
   static const _paleta = [
     Color(0xFF2E7D32), // verde
@@ -37,6 +39,14 @@ class UserAvatar extends StatefulWidget {
     Color(0xFF00838F), // cian
     Color(0xFFAD1457), // rosado
     Color(0xFF5D4037), // café
+    Color(0xFF9E6B00), // amarillo
+    Color(0xFF00796B), // turquesa
+    Color(0xFF558B2F), // lima
+    Color(0xFFC04F53), // coral
+    Color(0xFF283593), // azul marino
+    Color(0xFF546E7A), // gris
+    Color(0xFFA0432A), // terracota
+    Color(0xFF3949AB), // índigo
   ];
 
   /// Color de la paleta según una clave de color ('verde', 'naranja', ...).
@@ -54,7 +64,7 @@ class UserAvatar extends StatefulWidget {
     for (final c in nombreNormal.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
-    return _paleta[h % _paleta.length];
+    return _paleta[h % _coloresOriginales];
   }
 
   /// Color del usuario: el guardado si existe, si no el del nombre.
