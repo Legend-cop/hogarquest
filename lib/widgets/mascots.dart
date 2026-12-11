@@ -1167,7 +1167,9 @@ class _MascotaEstatica extends StatelessWidget {
       width: size,
       height: size,
       child: RepaintBoundary(
-        child: CustomPaint(painter: _MascotPainter(tipo, mostrarSombra: false)),
+        child: CustomPaint(
+          painter: _MascotPainter(tipo, mostrarSombra: false, grosorTrazo: 3.5),
+        ),
       ),
     );
   }
@@ -1178,8 +1180,13 @@ class _MascotaEstatica extends StatelessWidget {
 class _MascotPainter extends CustomPainter {
   final MascotType mascota;
   final bool mostrarSombra;
+  final double grosorTrazo;
 
-  _MascotPainter(this.mascota, {this.mostrarSombra = true});
+  _MascotPainter(
+    this.mascota, {
+    this.mostrarSombra = true,
+    this.grosorTrazo = 4.5,
+  });
 
   /// Escala actual (lienzo de referencia 220x220); se fija en [paint].
   double _s = 1;
@@ -1266,7 +1273,7 @@ class _MascotPainter extends CustomPainter {
     }
   }
 
-  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), 4.5);
+  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), grosorTrazo);
 
   /// Trazo con un grosor consistente en todas las mascotas.
   Paint _trazoCon(Color color, double ancho) {
@@ -2556,22 +2563,22 @@ class _MascotPainter extends CustomPainter {
     );
     canvas.drawRRect(delantal, _relleno(const Color(0xFF35A86B)));
     canvas.drawRRect(delantal, stroke);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(102 * s, 175 * s),
-        width: 8 * s,
-        height: 13 * s,
-      ),
-      _relleno(const Color(0xFFB7DD55)),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(114 * s, 175 * s),
-        width: 8 * s,
-        height: 13 * s,
-      ),
-      _relleno(const Color(0xFF77C765)),
-    );
+    final hojaIzquierda = Path()
+      ..moveTo(108 * s, 176 * s)
+      ..cubicTo(99 * s, 178 * s, 97 * s, 171 * s, 99 * s, 167 * s)
+      ..cubicTo(105 * s, 167 * s, 109 * s, 171 * s, 108 * s, 176 * s)
+      ..close();
+    canvas.drawPath(hojaIzquierda, _relleno(const Color(0xFFB7DD55)));
+    final hojaDerecha = Path()
+      ..moveTo(109 * s, 171 * s)
+      ..cubicTo(110 * s, 163 * s, 117 * s, 161 * s, 121 * s, 163 * s)
+      ..cubicTo(121 * s, 170 * s, 116 * s, 173 * s, 109 * s, 174 * s)
+      ..close();
+    canvas.drawPath(hojaDerecha, _relleno(const Color(0xFF77C765)));
+    final tallo = Path()
+      ..moveTo(108 * s, 184 * s)
+      ..cubicTo(107 * s, 177 * s, 109 * s, 170 * s, 110 * s, 164 * s);
+    canvas.drawPath(tallo, _trazoCon(const Color(0xFF287A42), 2));
 
     final regadera = RRect.fromRectAndRadius(
       Rect.fromCenter(
