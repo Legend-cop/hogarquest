@@ -87,7 +87,7 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    - assets/branding/hq_logo_1024.png
+    - assets/branding/hogarquest_app_icon_1024.png
     - assets/sounds/
   #   - images/a_dot_ham.jpeg
 
