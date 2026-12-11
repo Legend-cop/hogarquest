@@ -37,9 +37,13 @@ class _DuoButtonState extends State<DuoButton> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final enabled = widget.onPressed != null && !widget.loading;
+    final isDefaultGreen = widget.color == AppColors.verde;
     final bg = enabled
-        ? widget.color
+        ? (isDark && isDefaultGreen ? AppColors.verdeOscuro : widget.color)
         : (isDark ? Colors.white10 : AppColors.linea);
+    final shadowColor = isDark && isDefaultGreen
+        ? AppColors.verdeProfundo
+        : widget.borderColor;
     final fg = enabled || widget.loading
         ? Colors.white
         : textoSuaveTema(context);
@@ -103,12 +107,7 @@ class _DuoButtonState extends State<DuoButton> {
               color: bg,
               borderRadius: radius,
               boxShadow: enabled && !_pressed
-                  ? [
-                      BoxShadow(
-                        color: widget.borderColor,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
+                  ? [BoxShadow(color: shadowColor, offset: const Offset(0, 4))]
                   : const [],
             ),
             child: content,

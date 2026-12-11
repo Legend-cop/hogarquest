@@ -655,7 +655,9 @@ class _MetricMini extends StatelessWidget {
           width: compact ? 34 : 50,
           height: compact ? 34 : 50,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.72),
+            color: esOscuro(context)
+                ? AppColors.fondoOscuro.withValues(alpha: 0.7)
+                : Colors.white.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(compact ? 11 : 15),
           ),
           child: Icon(icon, size: compact ? 20 : 26, color: accentColor),

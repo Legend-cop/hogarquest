@@ -324,62 +324,127 @@ class _AdminApprovalQueueState extends State<_AdminApprovalQueue> {
           final (task, assignment, child) = approval;
           final id = assignment.id!;
           final procesando = _procesando.contains(id);
+          final icono = task.icono.isEmpty
+              ? Icons.task_alt_rounded
+              : lucideIconData(task.icono);
           return DuoCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: verdeFondoTema(context),
-                child: Text(
-                  child.nombre.characters.first.toUpperCase(),
-                  style: TextStyle(
-                    color: esOscuro(context)
-                        ? AppColors.verde
-                        : AppColors.verdeOscuro,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              title: Text(
-                task.titulo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${child.nombre} · +${task.puntos} pts',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: procesando
-                  ? const SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Padding(
-                        padding: EdgeInsets.all(10),
-                        child: CircularProgressIndicator(strokeWidth: 2),
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: azulFondoTema(context),
+                        borderRadius: BorderRadius.circular(15),
                       ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: AppColors.rojo,
-                          ),
-                          tooltip: 'Rechazar',
-                          onPressed: () => _resolver(approval, aprobar: false),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.check_rounded,
-                            color: AppColors.verde,
-                          ),
-                          tooltip: 'Aprobar',
-                          onPressed: () => _resolver(approval, aprobar: true),
-                        ),
-                      ],
+                      child: Icon(icono, color: AppColors.azul, size: 29),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.titulo,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textoTema(context),
+                              fontSize: 16,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${child.nombre} · Pendiente de aprobación',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textoSuaveTema(context),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: verdeFondoTema(context),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '+${task.puntos} XP',
+                        style: TextStyle(
+                          color: esOscuro(context)
+                              ? AppColors.verde
+                              : AppColors.verdeOscuro,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (procesando)
+                  const SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _resolver(approval, aprobar: false),
+                          icon: const Icon(Icons.close_rounded),
+                          label: const Text('Rechazar'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44),
+                            foregroundColor: AppColors.rojo,
+                            side: BorderSide(
+                              color: AppColors.rojo.withValues(alpha: 0.5),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _resolver(approval, aprobar: true),
+                          icon: const Icon(Icons.check_rounded),
+                          label: const Text('Aprobar'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           );
         },
@@ -1245,6 +1310,8 @@ class _AdminTasksListState extends State<_AdminTasksList> {
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
                     onRefresh: _recargar,
+                    notificationPredicate: (notification) =>
+                        _segmento != 3 && notification.depth == 0,
                     child: Column(
                       children: [
                         Padding(
@@ -1264,9 +1331,15 @@ class _AdminTasksListState extends State<_AdminTasksList> {
                                     case 'penalties':
                                       _ajustesCastigos();
                                     case 'personal':
-                                      setState(() => _segmento = 1);
+                                      ControlPestanas
+                                              .segmentoTareasAdmin
+                                              .value =
+                                          1;
                                     case 'approvals':
-                                      setState(() => _segmento = 3);
+                                      ControlPestanas
+                                              .segmentoTareasAdmin
+                                              .value =
+                                          3;
                                   }
                                 },
                                 itemBuilder: (_) => [
@@ -1313,7 +1386,8 @@ class _AdminTasksListState extends State<_AdminTasksList> {
                           child: PillSegment(
                             index: _segmento == 2 ? 1 : 0,
                             onChanged: (i) =>
-                                setState(() => _segmento = i == 1 ? 2 : 0),
+                                ControlPestanas.segmentoTareasAdmin.value =
+                                    i == 1 ? 2 : 0,
                             items: const [
                               (icon: Icons.calendar_today, label: 'Tareas'),
                               (icon: Icons.flag_outlined, label: 'Retos'),
@@ -1767,16 +1841,17 @@ class _AdminTareaFila extends StatelessWidget {
   Widget build(BuildContext context) {
     final esOscuroActual = esOscuro(context);
     final colorDificultad = switch (tarea.dificultad) {
-      'facil' => AppColors.verde,
-      'media' => AppColors.amarilloOscuro,
-      'dificil' => const Color(0xFFEC4899),
-      _ => AppColors.azul,
+      'facil' => esOscuroActual ? AppColors.verde : AppColors.verdeOscuro,
+      'media' =>
+        esOscuroActual ? AppColors.amarilloPastel : AppColors.amarilloOscuro,
+      'dificil' => esOscuroActual ? AppColors.rosa : AppColors.coralOscuro,
+      _ => esOscuroActual ? AppColors.azul : AppColors.azulOscuro,
     };
     final fondoDificultad = switch (tarea.dificultad) {
-      'facil' => const Color(0xFFD1FAE5),
-      'media' => const Color(0xFFFFF1B8),
-      'dificil' => const Color(0xFFFFD8E4),
-      _ => AppColors.azulFondo,
+      'facil' => verdeFondoTema(context),
+      'media' => amarilloFondoTema(context),
+      'dificil' => rosaFondoTema(context),
+      _ => azulFondoTema(context),
     };
     final etiquetaDificultad = switch (tarea.dificultad) {
       'facil' => 'FÁCIL',
@@ -3497,7 +3572,11 @@ class _PozoPendientes extends StatelessWidget {
                 hasta: fin,
                 compacto: true,
                 color: urgente ? Colors.white : AppColors.azul,
-                fondo: urgente ? AppColors.rojo : AppColors.azulFondo,
+                fondo: urgente
+                    ? (esOscuro(context)
+                          ? AppColors.rojoOscuro
+                          : AppColors.rojo)
+                    : azulFondoTema(context),
               ),
             ],
           ),
@@ -4029,21 +4108,21 @@ class _TaskCompletionButton extends StatelessWidget {
     final peso = esInterfazInfantil(context)
         ? FontWeight.w800
         : FontWeight.w900;
-    return SizedBox(
-      height: 52,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(14),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: AppColors.verde,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [
-                BoxShadow(color: AppColors.verdeOscuro, offset: Offset(0, 4)),
-              ],
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SizedBox(
+        height: 52,
+        child: Material(
+          color: AppColors.verde,
+          elevation: 3,
+          shadowColor: AppColors.verdeOscuro,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(14),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

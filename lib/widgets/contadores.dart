@@ -59,7 +59,7 @@ class _ContadorRegresivoState extends State<ContadorRegresivo> {
   @override
   Widget build(BuildContext context) {
     final color = widget.color ?? AppColors.coral;
-    final fondo = widget.fondo ?? AppColors.coralFondo;
+    final fondo = widget.fondo ?? coralFondoTema(context);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: widget.compacto ? 8 : 10,
@@ -72,7 +72,11 @@ class _ContadorRegresivoState extends State<ContadorRegresivo> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.timer_outlined, size: widget.compacto ? 13 : 16, color: color),
+          Icon(
+            Icons.timer_outlined,
+            size: widget.compacto ? 13 : 16,
+            color: color,
+          ),
           const SizedBox(width: 4),
           Text(
             _texto(),

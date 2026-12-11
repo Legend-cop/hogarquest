@@ -212,7 +212,7 @@ class _BarChartState extends State<BarChart> {
                   : (_seleccionado == i
                         ? (Theme.of(context).textTheme.titleLarge?.color ??
                               AppColors.grisOscuro)
-                        : AppColors.grisMedio),
+                        : textoSuaveTema(context)),
             ),
           ),
         );

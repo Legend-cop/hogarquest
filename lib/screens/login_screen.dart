@@ -989,7 +989,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.amarilloFondo,
+                          color: amarilloFondoTema(context),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Column(

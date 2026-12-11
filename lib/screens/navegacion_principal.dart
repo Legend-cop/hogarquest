@@ -520,13 +520,17 @@ class _HqBottomNavigationBar extends StatelessWidget {
                         curve: Curves.easeOut,
                         decoration: BoxDecoration(
                           color: selected
-                              ? AppColors.verde
+                              ? (isDark
+                                    ? AppColors.verdeOscuro
+                                    : AppColors.verde)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: selected
                               ? [
                                   BoxShadow(
-                                    color: AppColors.verdeOscuro,
+                                    color: isDark
+                                        ? AppColors.verdeProfundo
+                                        : AppColors.verdeOscuro,
                                     offset: const Offset(0, 3),
                                   ),
                                 ]

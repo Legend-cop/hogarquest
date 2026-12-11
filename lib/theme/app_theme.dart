@@ -249,10 +249,12 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(48),
-          backgroundColor: AppColors.verde,
+          backgroundColor: isDark ? AppColors.verdeOscuro : AppColors.verde,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.linea,
-          disabledForegroundColor: AppColors.grisMedio,
+          disabledBackgroundColor: isDark ? Colors.white10 : AppColors.linea,
+          disabledForegroundColor: isDark
+              ? Colors.white38
+              : AppColors.grisMedio,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -265,7 +267,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.verde,
+          backgroundColor: isDark ? AppColors.verdeOscuro : AppColors.verde,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(

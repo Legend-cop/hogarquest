@@ -390,27 +390,33 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
       required String label,
       required bool selected,
       required VoidCallback onTap,
-      Color selectedColor = const Color(0xFFD8F0E2),
-      Color activeColor = AppColors.verdeOscuro,
+      Color? selectedColor,
+      Color? activeColor,
     }) {
+      final isDark = esOscuro(context);
+      final active =
+          activeColor ?? (isDark ? AppColors.verde : AppColors.verdeOscuro);
+      final selectedBg =
+          selectedColor ??
+          (isDark ? AppColors.verdeFondoOscuro : const Color(0xFFD8F0E2));
       return ChoiceChip(
         label: Text(label),
         selected: selected,
         showCheckmark: true,
-        checkmarkColor: activeColor,
-        selectedColor: selectedColor,
-        backgroundColor: esOscuro(context)
+        checkmarkColor: active,
+        selectedColor: selectedBg,
+        backgroundColor: isDark
             ? AppColors.superficieOscura
             : const Color(0xFFEEF7F1),
         side: BorderSide(
           color: selected
-              ? activeColor.withValues(alpha: 0.3)
-              : AppColors.linea,
+              ? active.withValues(alpha: 0.3)
+              : (isDark ? Colors.white24 : AppColors.linea),
         ),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         labelStyle: TextStyle(
-          color: selected ? activeColor : AppColors.verdeOscuro,
+          color: selected ? active : textoSuaveTema(context),
           fontWeight: FontWeight.w800,
         ),
         onSelected: (_) => onTap(),
@@ -649,7 +655,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                   horizontal: 12,
                   vertical: 8,
                 ),
-                color: AppColors.coralFondo,
+                color: coralFondoTema(context),
                 child: Column(
                   children: [
                     Row(
@@ -716,8 +722,10 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     modoChip(
                       label: 'x$m',
                       selected: _multiplicador == m,
-                      selectedColor: AppColors.coralFondo,
-                      activeColor: AppColors.coralOscuro,
+                      selectedColor: coralFondoTema(context),
+                      activeColor: esOscuro(context)
+                          ? AppColors.coral
+                          : AppColors.coralOscuro,
                       onTap: () => setState(() => _multiplicador = m),
                     ),
                 ],
@@ -1638,15 +1646,17 @@ class _RetoCardAdmin extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.coralFondo,
+                    color: coralFondoTema(context),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '🔥 x${reto.multiplicador}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: AppColors.coralOscuro,
+                      color: esOscuro(context)
+                          ? AppColors.coral
+                          : AppColors.coralOscuro,
                     ),
                   ),
                 ),
@@ -1914,15 +1924,17 @@ class _RetoCardChild extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.coralFondo,
+                      color: coralFondoTema(context),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '🔥 x${reto.multiplicador}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.coralOscuro,
+                        color: esOscuro(context)
+                            ? AppColors.coral
+                            : AppColors.coralOscuro,
                       ),
                     ),
                   ),

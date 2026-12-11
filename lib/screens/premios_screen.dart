@@ -547,14 +547,16 @@ class _EntregaCanjesDialogState extends State<_EntregaCanjesDialog> {
                   children: [
                     CircleAvatar(
                       backgroundColor: pendientes
-                          ? AppColors.amarilloFondo
-                          : AppColors.verdeFondo,
+                          ? amarilloFondoTema(context)
+                          : verdeFondoTema(context),
                       child: Icon(
                         pendientes
                             ? lucide.LucideIcons.gift
                             : lucide.LucideIcons.check,
                         color: pendientes
-                            ? AppColors.amarilloOscuro
+                            ? (esOscuro(context)
+                                  ? AppColors.amarilloPastel
+                                  : AppColors.amarilloOscuro)
                             : AppColors.verde,
                       ),
                     ),
