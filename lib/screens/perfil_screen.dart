@@ -966,6 +966,118 @@ class _CastigosSectionState extends State<_CastigosSection> {
     ),
   );
 
+  Widget _castigoCard(BuildContext context, Castigo castigo) {
+    final fecha = '${castigo.fecha.day}/${castigo.fecha.month}';
+    final colorCastigo = esOscuro(context) ? Colors.redAccent : AppColors.rojo;
+
+    return Semantics(
+      label: '${castigo.motivo}, $fecha, menos ${castigo.puntos} puntos',
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: rojoFondoTema(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: esOscuro(context)
+                ? AppColors.grisMedio.withValues(alpha: 0.45)
+                : AppColors.linea,
+            width: 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: superficieTema(context),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                lucide.LucideIcons.alertTriangle,
+                color: colorCastigo,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    castigo.motivo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: textoTema(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Icon(
+                        lucide.LucideIcons.calendarDays,
+                        size: 14,
+                        color: textoSuaveTema(context),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        fecha,
+                        style: TextStyle(
+                          color: textoSuaveTema(context),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              constraints: const BoxConstraints(minWidth: 62),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: superficieTema(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colorCastigo.withValues(alpha: 0.16)),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '−${castigo.puntos}',
+                    style: TextStyle(
+                      color: colorCastigo,
+                      fontSize: 16,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'PTS',
+                    style: TextStyle(
+                      color: textoSuaveTema(context),
+                      fontSize: 9,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cargando) {
@@ -981,49 +1093,119 @@ class _CastigosSectionState extends State<_CastigosSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Filtro por días: evita que la lista alargue demasiado el perfil.
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final (valor, etiqueta) in const [
-              (7, '7 días'),
-              (30, '30 días'),
-              (0, 'Todo'),
-            ])
-              ChoiceChip(
-                label: Text(etiqueta),
-                selected: _dias == valor,
-                onSelected: (_) => setState(() {
-                  _dias = valor;
-                  _expandido = false;
-                }),
-                selectedColor: rojoFondoTema(context),
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: _dias == valor
-                      ? (esOscuro(context) ? Colors.redAccent : AppColors.rojo)
-                      : textoSuaveTema(context),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: verdeFondoTema(context),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(
+              color: esOscuro(context)
+                  ? AppColors.grisMedio.withValues(alpha: 0.35)
+                  : AppColors.linea,
+            ),
+          ),
+          child: Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (final (valor, etiqueta) in const [
+                (7, '7 días'),
+                (30, '30 días'),
+                (0, 'Todo'),
+              ])
+                Builder(
+                  builder: (context) {
+                    final seleccionado = _dias == valor;
+                    return Semantics(
+                      button: true,
+                      selected: seleccionado,
+                      label: 'Filtrar castigos: $etiqueta',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () => setState(() {
+                          _dias = valor;
+                          _expandido = false;
+                        }),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: seleccionado
+                                ? rojoFondoTema(context)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (seleccionado) ...[
+                                Icon(
+                                  lucide.LucideIcons.check,
+                                  size: 14,
+                                  color: esOscuro(context)
+                                      ? Colors.redAccent
+                                      : AppColors.rojo,
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Text(
+                                etiqueta,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: seleccionado
+                                      ? (esOscuro(context)
+                                            ? Colors.redAccent
+                                            : AppColors.rojo)
+                                      : textoSuaveTema(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-          ],
+            ],
+          ),
         ),
         if (_puntosSemana > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 8),
-            child: Chip(
-              label: Text('-$_puntosSemana pts esta semana'),
-              backgroundColor: rojoFondoTema(context),
-              labelStyle: TextStyle(
-                color: esOscuro(context) ? Colors.redAccent : AppColors.rojo,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
+          Container(
+            margin: const EdgeInsets.only(top: 8, bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: rojoFondoTema(context),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: esOscuro(context)
+                    ? AppColors.grisMedio.withValues(alpha: 0.35)
+                    : AppColors.linea,
               ),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  lucide.LucideIcons.alertTriangle,
+                  size: 15,
+                  color: esOscuro(context) ? Colors.redAccent : AppColors.rojo,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  '-$_puntosSemana pts esta semana',
+                  style: TextStyle(
+                    color: esOscuro(context)
+                        ? Colors.redAccent
+                        : AppColors.rojo,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           )
         else
@@ -1031,18 +1213,7 @@ class _CastigosSectionState extends State<_CastigosSection> {
         if (lista.isEmpty)
           _sinCastigosCard(context)
         else ...[
-          for (final c in visibles)
-            CardBox(
-              color: rojoFondoTema(context),
-              child: Text(
-                '${c.motivo} · ${c.fecha.day}/${c.fecha.month} · '
-                '−${c.puntos} pts',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: textoTema(context),
-                ),
-              ),
-            ),
+          for (final c in visibles) _castigoCard(context, c),
           if (lista.length > 6)
             TextButton(
               onPressed: () => setState(() => _expandido = !_expandido),
