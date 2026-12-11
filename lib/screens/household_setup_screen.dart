@@ -80,7 +80,7 @@ class _HouseholdSetupScreenState extends State<HouseholdSetupScreen> {
     final savedToken = app.cuentaPendienteIdToken;
     if (savedToken != null) return savedToken;
     try {
-      return await GoogleAuthService.signInAndGetIdToken();
+      return (await GoogleAuthService.authenticate())?.idToken;
     } catch (error) {
       if (mounted) _showMessage('No se pudo iniciar con Google: $error');
       return null;

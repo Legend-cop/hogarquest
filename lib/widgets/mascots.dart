@@ -1009,19 +1009,19 @@ class _CeldaMascota extends StatelessWidget {
     final req = requisitosDe(tipo);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       child: Container(
         decoration: BoxDecoration(
-          color: seleccionada
-              ? Color.lerp(
-                  esOscuro(context) ? AppColors.superficieOscura : Colors.white,
-                  tipo.color,
-                  esOscuro(context) ? 0.24 : 0.11,
-                )
-              : (esOscuro(context)
-                    ? AppColors.superficieOscura
-                    : const Color(0xFFF8FAFC)),
-          borderRadius: BorderRadius.circular(18),
+          color: Color.lerp(
+            esOscuro(context)
+                ? AppColors.superficieOscura
+                : const Color(0xFFF8FAFC),
+            tipo.color,
+            seleccionada
+                ? (esOscuro(context) ? 0.28 : 0.15)
+                : (esOscuro(context) ? 0.18 : 0.08),
+          ),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: seleccionada
                 ? tipo.color
@@ -1137,10 +1137,8 @@ class _MascotaEstatica extends StatelessWidget {
   }
 }
 
-/// Dibuja cada mascota con estilo "fake-3D": sombra proyectada, cuerpo con
-/// gradiente de luz (arriba-izquierda claro → base → oscuro abajo-derecha),
-/// trazo grueso redondeado y cara kawaii (ojos ovalados con brillo doble y
-/// mejillas rosas).
+/// Dibuja las mascotas con colores planos, siluetas redondeadas y trazo
+/// oscuro uniforme para mantener un estilo visual consistente.
 class _MascotPainter extends CustomPainter {
   final MascotType mascota;
   final bool mostrarSombra;
@@ -1150,23 +1148,21 @@ class _MascotPainter extends CustomPainter {
   /// Escala actual (lienzo de referencia 220x220); se fija en [paint].
   double _s = 1;
 
-  /// En modo sombra todos los paints se vuelven negros y borrosos, para
-  /// dibujar la silueta de la sombra proyectada con el mismo código.
-  bool _sombra = false;
-
   @override
   void paint(Canvas canvas, Size size) {
     _s = size.width / 220;
 
     if (mostrarSombra) {
-      // Sombra proyectada: la misma silueta en negro borroso, desplazada
-      // abajo-derecha; encima la mascota nítida.
-      canvas.save();
-      canvas.translate(5 * _s, 10 * _s);
-      _sombra = true;
-      _pintar(canvas);
-      _sombra = false;
-      canvas.restore();
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(110 * _s, 207 * _s),
+          width: 118 * _s,
+          height: 12 * _s,
+        ),
+        Paint()
+          ..color = const Color(0x1F0F172A)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 * _s),
+      );
     }
 
     _pintar(canvas);
@@ -1228,19 +1224,10 @@ class _MascotPainter extends CustomPainter {
     }
   }
 
-  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), 4.5);
+  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), 7);
 
-  /// Trazo con color y grosor; en modo sombra se vuelve negro y borroso.
+  /// Trazo con un grosor consistente en todas las mascotas.
   Paint _trazoCon(Color color, double ancho) {
-    if (_sombra) {
-      return Paint()
-        ..color = const Color(0x4D000000)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ancho
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * _s);
-    }
     return Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -1249,32 +1236,10 @@ class _MascotPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
   }
 
-  /// Relleno fake-3D: gradiente diagonal con luz arriba-izquierda. Los
-  /// colores translúcidos (brillos, poros, cráteres) quedan sólidos tal cual.
-  /// En modo sombra: negro borroso.
-  Paint _relleno(Color color) {
-    if (_sombra) {
-      return Paint()
-        ..color = const Color(0x4D000000)
-        ..style = PaintingStyle.fill
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * _s);
-    }
-    if (color.a * 255.0 < 0x80) {
-      return Paint()
-        ..color = color
-        ..style = PaintingStyle.fill;
-    }
-    final claro = Color.lerp(color, Colors.white, 0.34)!;
-    final oscuro = Color.lerp(color, const Color(0xFF000000), 0.26)!;
-    return Paint()
-      ..style = PaintingStyle.fill
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [claro, color, oscuro],
-        stops: const [0.0, 0.55, 1.0],
-      ).createShader(Rect.fromLTWH(0, 0, 220 * _s, 220 * _s));
-  }
+  /// Relleno sólido para conservar el contraste del estilo ilustrado.
+  Paint _relleno(Color color) => Paint()
+    ..color = color
+    ..style = PaintingStyle.fill;
 
   /// Dos ojos ovalados con brillo doble, centrados en [c] con escala [e].
   void _ojos(Canvas canvas, double s, Offset c, double e) {
@@ -2099,17 +2064,15 @@ class _MascotPainter extends CustomPainter {
     );
     canvas.drawRRect(visor, _relleno(const Color(0xFF0F172A)));
     canvas.drawRRect(visor, stroke);
-    if (!_sombra) {
-      final brillo = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(92 * s, 102 * s),
-          width: 34 * s,
-          height: 20 * s,
-        ),
-        Radius.circular(10 * s),
-      );
-      canvas.drawRRect(brillo, _relleno(const Color(0x66FFFFFF)));
-    }
+    final brillo = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(92 * s, 102 * s),
+        width: 34 * s,
+        height: 20 * s,
+      ),
+      Radius.circular(10 * s),
+    );
+    canvas.drawRRect(brillo, _relleno(const Color(0x66FFFFFF)));
     _cara(canvas, s, Offset(110 * s, 120 * s), 0.82);
     // Collar del traje.
     final collar = RRect.fromRectAndRadius(

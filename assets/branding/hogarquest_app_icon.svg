@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>HogarQuest</title>
+  <desc>Icono amigable con destello, signo más y círculo sobre fondo verde menta.</desc>
+  <rect width="1024" height="1024" fill="#B7E4C7"/>
+  <path
+    d="M512 150c36 0 30 209 67 256 37 47 246 70 246 106 0 36-209 59-246 106-37 47-31 256-67 256s-30-209-67-256c-37-47-246-70-246-106 0-36 209-59 246-106 37-47 31-256 67-256Z"
+    fill="none"
+    stroke="#1F2923"
+    stroke-width="54"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M800 154v132m-66-66h132"
+    fill="none"
+    stroke="#1F2923"
+    stroke-width="54"
+    stroke-linecap="round"
+  />
+  <circle
+    cx="252"
+    cy="746"
+    r="58"
+    fill="none"
+    stroke="#1F2923"
+    stroke-width="54"
+  />
+</svg>

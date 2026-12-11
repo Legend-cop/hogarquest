@@ -179,9 +179,9 @@ class _LoginScreenState extends State<LoginScreen> {
     ).showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
-  Future<String?> _googleIdToken() async {
+  Future<GoogleAuthResult?> _googleAuth() async {
     try {
-      return await GoogleAuthService.signInAndGetIdToken();
+      return await GoogleAuthService.authenticate();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -199,24 +199,40 @@ class _LoginScreenState extends State<LoginScreen> {
       _mostrarMensaje('Escribe tu nombre y selecciona tu rol.');
       return;
     }
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _enviando = true);
     try {
-      final token = await _googleIdToken();
-      if (token == null || !mounted) return;
+      final googleAuth = await _googleAuth();
+      if (googleAuth?.idToken == null || !mounted) return;
+      if (!_modoRegistro && googleAuth!.isNewUser) {
+        await GoogleAuthService.signOut();
+        if (mounted) {
+          _mostrarMensaje(
+            'Primero crea tu cuenta: selecciona “Crear cuenta” y regístrate con Google.',
+          );
+        }
+        return;
+      }
       final app = context.read<AppProvider>();
       final result = _modoRegistro
           ? await app.registerAccountWithFirebase(
-              idToken: token,
+              idToken: googleAuth!.idToken!,
               userName: _nombreRegistro.text.trim(),
               role: _rolRegistro!,
             )
-          : await app.loginWithFirebaseToken(token);
+          : await app.loginWithFirebaseToken(googleAuth!.idToken!);
       if (result?['ok'] != true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        final error = result?['error'] as String?;
+        final cuentaNoRegistrada =
+            result?['status'] == 404 ||
+            error?.contains('no está vinculada') == true;
+        if (!_modoRegistro) await GoogleAuthService.signOut();
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
-              result?['error'] as String? ??
-                  'No se pudo completar el acceso con Google.',
+              cuentaNoRegistrada
+                  ? 'Esta cuenta aún no está registrada. Selecciona “Crear cuenta” para registrarte primero con Google.'
+                  : error ?? 'No se pudo completar el acceso con Google.',
             ),
           ),
         );
@@ -239,8 +255,8 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _enviando = true);
     final app = context.read<AppProvider>();
     try {
-      final token = await _googleIdToken();
-      if (token == null) return;
+      final googleAuth = await _googleAuth();
+      if (googleAuth?.idToken == null) return;
       final loginOk = await app.login(
         _usuario.text.trim(),
         _password.text,
@@ -256,7 +272,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         return;
       }
-      final result = await app.linkGoogleToCurrentAccount(token);
+      final result = await app.linkGoogleToCurrentAccount(googleAuth!.idToken!);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -448,13 +464,13 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _enviando = true);
     try {
       final useGoogle = inputs['google'] == 'true';
-      final token = useGoogle ? await _googleIdToken() : null;
-      if ((useGoogle && token == null) || !mounted) return;
+      final googleAuth = useGoogle ? await _googleAuth() : null;
+      if ((useGoogle && googleAuth?.idToken == null) || !mounted) return;
       final result = await context.read<AppProvider>().joinFamily(
         invitationCode: inputs['invitation'] ?? '',
         userName: inputs['name'] ?? '',
         pin: useGoogle ? null : inputs['pin'],
-        idToken: token,
+        idToken: googleAuth?.idToken,
       );
       if (result?['ok'] == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -861,8 +877,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 10),
                             Text(
                               _modoRegistro
-                                  ? 'Registrarme con Google'
-                                  : 'Continuar con Google',
+                                  ? 'Crear cuenta con Google'
+                                  : 'Iniciar sesión con Google',
                             ),
                           ],
                         ),
