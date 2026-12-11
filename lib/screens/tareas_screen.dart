@@ -15,7 +15,6 @@ import '../widgets/confetti.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/hq_logo.dart';
 import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
 import '../widgets/mascots.dart';
@@ -1224,9 +1223,6 @@ class _AdminTasksListState extends State<_AdminTasksList> {
 
   @override
   Widget build(BuildContext context) {
-    final puntosActuales = context.select<AppProvider, int>(
-      (app) => app.usuarioActual?.puntosTotales ?? 0,
-    );
     final activas = _filtrarPorIntegrante(widget.tareas.where((t) => t.activa));
     final sinDia = activas.where((t) => t.dia.isEmpty).toList();
     final inactivas = _filtrarPorIntegrante(
@@ -1253,63 +1249,6 @@ class _AdminTasksListState extends State<_AdminTasksList> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                          child: Row(
-                            children: [
-                              const HqLogo(size: 40),
-                              const SizedBox(width: 10),
-                              Text(
-                                'HogarQuest',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: textoTema(context),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Text('✨', style: TextStyle(fontSize: 16)),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: esOscuro(context)
-                                      ? AppColors.amarilloFondoOscuro
-                                      : const Color(0xFFFFF8D8),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: esOscuro(context)
-                                        ? AppColors.amarilloOscuro
-                                        : const Color(0xFFF5DE8A),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.bolt_rounded,
-                                      color: AppColors.amarillo,
-                                      size: 17,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '$puntosActuales XP',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.amarilloOscuro,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                           child: ReferenciaTitulo(
                             _segmento == 3
                                 ? 'REVISA Y APRUEBA'

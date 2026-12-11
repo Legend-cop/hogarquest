@@ -14,7 +14,6 @@ import '../widgets/duo_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/mascots.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/icono3d.dart';
 import '../models/reward.dart';
 import '../models/redemption.dart';
 import '../models/user.dart';
@@ -208,7 +207,7 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
           child: ReferenciaTitulo(
             'CANJEA TUS PUNTOS',
             'Premios',
-            icono: Icono3DTipo.regalo,
+            leadingIcon: lucide.LucideIcons.gift,
           ),
         ),
         Padding(

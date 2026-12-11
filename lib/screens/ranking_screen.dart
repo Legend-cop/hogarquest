@@ -1508,12 +1508,12 @@ class _FamaTabState extends State<_FamaTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Insignias',
+                    'Salón de la Fama',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$logradas de ${_insignias.length} conseguidas',
+                    '$logradas de ${_insignias.length} insignias conseguidas',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1531,8 +1531,8 @@ class _FamaTabState extends State<_FamaTab> {
                 icon: const Icon(lucide.LucideIcons.settings, size: 22),
               ),
             const Icon(
-              lucide.LucideIcons.trophy,
-              color: AppColors.amarilloOscuro,
+              lucide.LucideIcons.award,
+              color: AppColors.amarillo,
               size: 27,
             ),
             const SizedBox(width: 4),

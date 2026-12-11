@@ -15,7 +15,6 @@ import '../theme/app_theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/confetti.dart';
 import '../widgets/duo_widgets.dart';
-import '../widgets/hq_logo.dart';
 import '../widgets/level_progress.dart';
 import '../widgets/mascots.dart';
 import '../widgets/user_avatar.dart';
@@ -254,7 +253,26 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
               children: [
                 Row(
                   children: [
-                    const HqLogo(size: 32),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.verde,
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: AppColors.verdeOscuro,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        lucide.LucideIcons.house,
+                        color: AppColors.verdeProfundo,
+                        size: 23,
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'HogarQuest',

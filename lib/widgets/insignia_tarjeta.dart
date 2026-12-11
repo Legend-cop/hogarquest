@@ -1,8 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 
-import 'icons3d.dart';
+import '../theme/app_theme.dart';
 
-/// Tarjeta de insignia con medallón, icono original y estado bloqueado.
+IconData _iconoInsignia(String icono) => switch (icono.toLowerCase()) {
+  'military_tech' || 'medal' => lucide.LucideIcons.medal,
+  'local_fire_department' || 'flame' => lucide.LucideIcons.flame,
+  'flash_on' || 'zap' => lucide.LucideIcons.zap,
+  'schedule' ||
+  'calendar_month' ||
+  'calendar_today' ||
+  'clock' => lucide.LucideIcons.clock,
+  'task_alt' || 'check_circle' || 'check' => lucide.LucideIcons.checkCircle,
+  'groups' || 'usersround' => lucide.LucideIcons.usersRound,
+  'cleaning_services' || 'broom' => lucide.LucideIcons.broom,
+  'restaurant' || 'chefhat' || 'chef_hat' => lucide.LucideIcons.chefHat,
+  'inventory_2' || 'package' => lucide.LucideIcons.package,
+  'star' || 'estrella' => lucide.LucideIcons.star,
+  'favorite' || 'corazon' || 'heart' => lucide.LucideIcons.heart,
+  'school' || 'birrete' || 'graduationcap' => lucide.LucideIcons.graduationCap,
+  'menu_book' || 'libro' || 'bookopen' => lucide.LucideIcons.bookOpen,
+  'handshake' || 'apreton' => lucide.LucideIcons.handshake,
+  'flag' || 'bandera' => lucide.LucideIcons.flag,
+  'checklist' || 'listchecks' => lucide.LucideIcons.listChecks,
+  'home' || 'house' || 'casita' => lucide.LucideIcons.house,
+  'gift' || 'regalo' => lucide.LucideIcons.gift,
+  'key' || 'llave' || 'keyround' => lucide.LucideIcons.keyRound,
+  'park' || 'planta' || 'sprout' => lucide.LucideIcons.sprout,
+  'crown' => lucide.LucideIcons.crown,
+  'award' => lucide.LucideIcons.award,
+  _ => lucide.LucideIcons.trophy,
+};
+
+/// Tarjeta de insignia con icono Lucide y estado bloqueado.
 class InsigniaTarjeta extends StatelessWidget {
   final String icono;
   final String nombre;
@@ -21,6 +51,11 @@ class InsigniaTarjeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final iconColor = lograda
+        ? isDark
+              ? AppColors.verde
+              : AppColors.verdeProfundo
+        : const Color(0xFF9CA3A0);
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
       decoration: BoxDecoration(
@@ -32,7 +67,7 @@ class InsigniaTarjeta extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: lograda ? const Color(0xFFD4E7DC) : const Color(0xFFE9E9E5),
-          width: 1.5,
+          width: 2,
         ),
         boxShadow: const [
           BoxShadow(
@@ -64,9 +99,10 @@ class InsigniaTarjeta extends StatelessWidget {
                   ),
                 ),
                 Center(
-                  child: Opacity(
-                    opacity: lograda ? 1 : 0.35,
-                    child: insignia3D(icono, size: size * 0.6, animar: false),
+                  child: Icon(
+                    _iconoInsignia(icono),
+                    size: size * 0.52,
+                    color: iconColor,
                   ),
                 ),
                 if (!lograda)
@@ -74,7 +110,7 @@ class InsigniaTarjeta extends StatelessWidget {
                     top: -1,
                     right: -2,
                     child: Icon(
-                      Icons.lock_outline_rounded,
+                      lucide.LucideIcons.lockKeyhole,
                       size: 16,
                       color: Color(0xFFB4B5B1),
                     ),
@@ -92,9 +128,7 @@ class InsigniaTarjeta extends StatelessWidget {
               fontSize: 12,
               height: 1.1,
               fontWeight: FontWeight.w900,
-              color: lograda
-                  ? theme.colorScheme.onSurface
-                  : const Color(0xFF9CA3AF),
+              color: lograda ? textoTema(context) : const Color(0xFF9CA3AF),
             ),
           ),
         ],

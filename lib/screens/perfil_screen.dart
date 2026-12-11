@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 
 import '../db/photo_picker.dart';
@@ -10,7 +11,6 @@ import '../theme/app_theme.dart';
 import '../widgets/color_avatar_picker.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/icons3d.dart';
 import '../widgets/insignia_tarjeta.dart';
 import '../widgets/mascots.dart';
 import '../widgets/user_avatar.dart';
@@ -821,7 +821,11 @@ class _MedalleroSectionState extends State<_MedalleroSection> {
                 ],
               ),
             ),
-            Medal3D(size: 26, tono: MedalTono.oro),
+            const Icon(
+              lucide.LucideIcons.award,
+              size: 27,
+              color: AppColors.amarillo,
+            ),
             const SizedBox(width: 4),
           ],
         ),
@@ -913,31 +917,29 @@ class _CastigosSectionState extends State<_CastigosSection> {
     if (_castigos.isEmpty) {
       return CustomPaint(
         foregroundPainter: _CastigosEmptyBorder(
-          esOscuro(context) ? const Color(0xFF577B63) : const Color(0xFF9BCDAA),
+          esOscuro(context)
+              ? AppColors.grisMedio.withValues(alpha: 0.55)
+              : AppColors.linea,
         ),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(18),
           ),
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: esOscuro(context)
-                      ? const Color(0xFF542E38)
-                      : const Color(0xFFFFE7EC),
-                  borderRadius: BorderRadius.circular(12),
+                  color: rosaFondoTema(context),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
-                  Icons.close_rounded,
-                  color: esOscuro(context)
-                      ? const Color(0xFFFF8FA3)
-                      : const Color(0xFFE85D75),
+                  lucide.LucideIcons.x,
+                  color: esOscuro(context) ? Colors.redAccent : AppColors.rojo,
                   size: 24,
                 ),
               ),
@@ -947,20 +949,20 @@ class _CastigosSectionState extends State<_CastigosSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '¡Sin castigos!',
+                      'Sin castigos activos',
                       style: TextStyle(
                         color: textoTema(context),
                         fontWeight: FontWeight.w900,
-                        fontSize: 14,
+                        fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Sigue así, estás haciendo un gran trabajo.',
+                      '¡Sigue así, lo estás haciendo genial!',
                       style: TextStyle(
                         color: textoSuaveTema(context),
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -1071,7 +1073,7 @@ class _CastigosEmptyBorder extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(1);
     final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(14)));
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(18)));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
