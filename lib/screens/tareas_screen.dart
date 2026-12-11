@@ -15,8 +15,8 @@ import '../widgets/confetti.dart';
 import '../widgets/duo_widgets.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/hq_design.dart';
-import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
+import '../widgets/lucide_icon_selector.dart';
 import '../widgets/mascots.dart';
 import '../widgets/playful_motion.dart';
 import '../widgets/user_avatar.dart';
@@ -1785,34 +1785,11 @@ class _AdminTareaFila extends StatelessWidget {
       _ => tarea.dificultad.toUpperCase(),
     };
     final tienePendientes = aprobaciones.isNotEmpty;
-    final iconoTarea = switch (tarea.icono3d) {
-      Icono3DTipo.olla => lucide.LucideIcons.chefHat,
-      Icono3DTipo.escoba || Icono3DTipo.trapeo => lucide.LucideIcons.brush,
-      Icono3DTipo.esponja => lucide.LucideIcons.bubbles,
-      Icono3DTipo.platos => lucide.LucideIcons.utensils,
-      Icono3DTipo.lavadora => lucide.LucideIcons.washingMachine,
-      Icono3DTipo.peinadora => lucide.LucideIcons.scissors,
-      Icono3DTipo.computadora => lucide.LucideIcons.laptop,
-      Icono3DTipo.planta => lucide.LucideIcons.sprout,
-      Icono3DTipo.basura => lucide.LucideIcons.trash2,
-      Icono3DTipo.mochila => lucide.LucideIcons.shoppingBag,
-      Icono3DTipo.birrete => lucide.LucideIcons.graduationCap,
-      Icono3DTipo.balon => lucide.LucideIcons.volleyball,
-      Icono3DTipo.llave => lucide.LucideIcons.keyRound,
-      Icono3DTipo.apreton => lucide.LucideIcons.handshake,
-      Icono3DTipo.checklist ||
-      Icono3DTipo.check => lucide.LucideIcons.listChecks,
-      Icono3DTipo.libro => lucide.LucideIcons.bookOpen,
-      Icono3DTipo.corazon => lucide.LucideIcons.heart,
-      Icono3DTipo.etiqueta => lucide.LucideIcons.tag,
-      Icono3DTipo.persona => lucide.LucideIcons.userRound,
-      Icono3DTipo.regalo => lucide.LucideIcons.gift,
-      Icono3DTipo.bandera => lucide.LucideIcons.flag,
-      Icono3DTipo.reloj => lucide.LucideIcons.clock3,
-      Icono3DTipo.estrella => lucide.LucideIcons.star,
-      Icono3DTipo.casita => lucide.LucideIcons.home,
-    };
-    final colorIcono = _colorDeTipoIcono(tarea.icono3d);
+    final nombreIcono = _iconoLucideDeTarea(tarea.icono, tarea.categoria);
+    final iconoTarea = lucideIconData(nombreIcono);
+    final colorIcono = tarea.icono.isEmpty
+        ? Color(CategoriaTarea.colorDe(tarea.categoria))
+        : lucideIconColor(nombreIcono);
 
     return Container(
       width: double.infinity,
@@ -2492,59 +2469,35 @@ class _IntegrantePill extends StatelessWidget {
 
 IconData _iconoDeEntradaCatalogo(TareaCatalogo entrada) {
   if (entrada.icono.isNotEmpty) {
-    return _iconoMaterialDeTipo(Icono3DTipo.porNombre(entrada.icono));
+    return lucideIconData(entrada.icono);
   }
 
   final titulo = entrada.titulo.toLowerCase();
-  if (titulo.contains('ordenar cuarto')) return Icons.bed_rounded;
+  if (titulo.contains('ordenar cuarto')) return lucide.LucideIcons.bedDouble;
   if (titulo.contains('barrer') || titulo.contains('limpiar')) {
-    return Icons.cleaning_services_rounded;
+    return lucide.LucideIcons.brush;
   }
   if (titulo.contains('doblar ropa') || titulo.contains('lavar ropa')) {
-    return Icons.local_laundry_service_rounded;
+    return lucide.LucideIcons.washingMachine;
   }
   if (titulo.contains('cocina') || titulo.contains('cocinar')) {
-    return Icons.soup_kitchen_rounded;
+    return lucide.LucideIcons.chefHat;
   }
   if (titulo.contains('regar') || titulo.contains('planta')) {
-    return Icons.local_florist_rounded;
+    return lucide.LucideIcons.flower2;
   }
-  if (titulo.contains('basura')) return Icons.delete_outline_rounded;
+  if (titulo.contains('basura')) return lucide.LucideIcons.trash2;
   if (titulo.contains('leer') || titulo.contains('libro')) {
-    return Icons.auto_stories_rounded;
+    return lucide.LucideIcons.bookOpen;
   }
-  if (titulo.contains('mascota')) return Icons.pets_rounded;
-  if (titulo.contains('orden')) return Icons.checklist_rounded;
-  if (titulo.contains('compras')) return Icons.shopping_basket_rounded;
-  return _iconoMaterialDeTipo(CategoriaTarea.icono3dDe(entrada.categoria));
+  if (titulo.contains('mascota')) return lucide.LucideIcons.dog;
+  if (titulo.contains('orden')) return lucide.LucideIcons.listChecks;
+  if (titulo.contains('compras')) return lucide.LucideIcons.shoppingBag;
+  return lucideIconData(CategoriaTarea.icono3dDe(entrada.categoria).name);
 }
 
-IconData _iconoMaterialDeTipo(Icono3DTipo tipo) => switch (tipo) {
-  Icono3DTipo.casita => Icons.home_rounded,
-  Icono3DTipo.check => Icons.task_alt_rounded,
-  Icono3DTipo.bandera => Icons.flag_rounded,
-  Icono3DTipo.estrella => Icons.auto_awesome_rounded,
-  Icono3DTipo.regalo => Icons.card_giftcard_rounded,
-  Icono3DTipo.persona => Icons.person_outline_rounded,
-  Icono3DTipo.corazon => Icons.favorite_border_rounded,
-  Icono3DTipo.reloj => Icons.schedule_rounded,
-  Icono3DTipo.birrete || Icono3DTipo.mochila => Icons.school_rounded,
-  Icono3DTipo.escoba || Icono3DTipo.trapeo => Icons.cleaning_services_rounded,
-  Icono3DTipo.libro => Icons.auto_stories_rounded,
-  Icono3DTipo.apreton => Icons.handshake_rounded,
-  Icono3DTipo.checklist => Icons.checklist_rounded,
-  Icono3DTipo.etiqueta => Icons.label_outline_rounded,
-  Icono3DTipo.esponja => Icons.soap_rounded,
-  Icono3DTipo.platos => Icons.dining_rounded,
-  Icono3DTipo.lavadora => Icons.local_laundry_service_rounded,
-  Icono3DTipo.peinadora => Icons.content_cut_rounded,
-  Icono3DTipo.computadora => Icons.computer_rounded,
-  Icono3DTipo.olla => Icons.soup_kitchen_rounded,
-  Icono3DTipo.planta => Icons.local_florist_rounded,
-  Icono3DTipo.basura => Icons.delete_outline_rounded,
-  Icono3DTipo.balon => Icons.sports_soccer_rounded,
-  Icono3DTipo.llave => Icons.key_rounded,
-};
+String _iconoLucideDeTarea(String icono, String categoria) =>
+    icono.isEmpty ? CategoriaTarea.icono3dDe(categoria).name : icono;
 
 const _coloresIconoCatalogo = [
   Color(0xFF0F9D78),
@@ -2558,15 +2511,13 @@ const _coloresIconoCatalogo = [
 ];
 
 Color _colorDeEntradaCatalogo(TareaCatalogo entrada) {
+  if (entrada.icono.isNotEmpty) return lucideIconColor(entrada.icono);
   final semilla = entrada.titulo.toLowerCase().codeUnits.fold<int>(
     17,
     (suma, unidad) => (suma * 31 + unidad) % 1000003,
   );
   return _coloresIconoCatalogo[semilla % _coloresIconoCatalogo.length];
 }
-
-Color _colorDeTipoIcono(Icono3DTipo tipo) =>
-    _coloresIconoCatalogo[tipo.index % _coloresIconoCatalogo.length];
 
 class _CatalogoCard extends StatelessWidget {
   final TareaCatalogo entrada;
@@ -2789,14 +2740,6 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = TareaCatalogo(
-      id: widget.inicial?.id,
-      titulo: _tituloController.text,
-      puntos: int.tryParse(_puntosController.text) ?? 0,
-      categoria: _categoria,
-      icono: _icono,
-    );
-    final previewColor = _colorDeEntradaCatalogo(preview);
     return HqFormDialog(
       title: Text(widget.inicial == null ? 'Nueva entrada' : 'Editar entrada'),
       // Con el teclado abierto `AlertDialog` acota la altura del contenido
@@ -2855,50 +2798,10 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: previewColor.withValues(
-                      alpha: esOscuro(context) ? 0.22 : 0.14,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: previewColor.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Icon(
-                    _iconoDeEntradaCatalogo(preview),
-                    size: 32,
-                    color: previewColor,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 148),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      _IconoOpcion(
-                        tipo: CategoriaTarea.icono3dDe(_categoria),
-                        etiqueta: 'Auto',
-                        seleccionado: _icono.isEmpty,
-                        onTap: () => setState(() => _icono = ''),
-                      ),
-                      for (final t in Icono3DTipo.values)
-                        _IconoOpcion(
-                          tipo: t,
-                          seleccionado: _icono == t.name,
-                          onTap: () => setState(() => _icono = t.name),
-                        ),
-                    ],
-                  ),
-                ),
+              LucideIconSelector(
+                selectedIcon: _icono,
+                showAuto: true,
+                onSelected: (icono) => setState(() => _icono = icono),
               ),
             ],
           ),
@@ -2924,66 +2827,6 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Opción de la librería de iconos del catálogo (con etiqueta opcional).
-class _IconoOpcion extends StatelessWidget {
-  final Icono3DTipo tipo;
-  final bool seleccionado;
-  final VoidCallback onTap;
-  final String? etiqueta;
-
-  const _IconoOpcion({
-    required this.tipo,
-    required this.seleccionado,
-    required this.onTap,
-    this.etiqueta,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: etiqueta ?? _capitalizar(tipo.name),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: seleccionado
-                ? _colorDeTipoIcono(tipo).withValues(alpha: 0.15)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: seleccionado
-                  ? _colorDeTipoIcono(tipo)
-                  : (esOscuro(context) ? Colors.white24 : AppColors.linea),
-              width: seleccionado ? 2 : 1,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                _iconoMaterialDeTipo(tipo),
-                size: etiqueta == null ? 24 : 20,
-                color: _colorDeTipoIcono(tipo),
-              ),
-              if (etiqueta != null)
-                Text(
-                  etiqueta!,
-                  style: TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w800,
-                    color: textoTema(context),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -3015,13 +2858,13 @@ class _AdminTaskCard extends StatelessWidget {
             color: isDark ? Colors.white10 : AppColors.linea,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: tarea.icono.isEmpty
-              ? Icon(
-                  CategoriaTarea.iconoDe(tarea.categoria),
-                  size: 24,
-                  color: Color(CategoriaTarea.colorDe(tarea.categoria)),
-                )
-              : Icono3D(tipo: tarea.icono3d, size: 24),
+          child: Icon(
+            lucideIconData(_iconoLucideDeTarea(tarea.icono, tarea.categoria)),
+            size: 24,
+            color: tarea.icono.isEmpty
+                ? Color(CategoriaTarea.colorDe(tarea.categoria))
+                : lucideIconColor(tarea.icono),
+          ),
         ),
         title: Text(
           tarea.titulo,
@@ -3135,6 +2978,7 @@ class _AdminTaskCard extends StatelessWidget {
           'frecuencia': tarea.frecuencia,
           'dia': tarea.dia,
           'categoria': tarea.categoria,
+          'icono': tarea.icono,
           'integrantes': integrantesData,
         },
         onSaved: (data) => _crearEditarTarea(context, data: data, id: tarea.id),
@@ -3684,7 +3528,13 @@ class _PozoPendientes extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    Icono3D(tipo: t.icono3d, size: 22),
+                    Icon(
+                      lucideIconData(_iconoLucideDeTarea(t.icono, t.categoria)),
+                      size: 22,
+                      color: t.icono.isEmpty
+                          ? Color(CategoriaTarea.colorDe(t.categoria))
+                          : lucideIconColor(t.icono),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -4151,28 +4001,30 @@ class _MiniTaskCard extends StatelessWidget {
   }
 
   static IconData _iconoTarea(Task task) {
+    if (task.icono.isNotEmpty) return lucideIconData(task.icono);
+
     final titulo = task.titulo.toLowerCase();
     if (titulo.contains('ropa') || titulo.contains('lavar')) {
-      return Icons.checkroom_outlined;
+      return lucide.LucideIcons.shirt;
     }
     if (titulo.contains('cama') || titulo.contains('cuarto')) {
-      return Icons.bed_outlined;
+      return lucide.LucideIcons.bedDouble;
     }
     if (titulo.contains('cocina') ||
         titulo.contains('cocinar') ||
         titulo.contains('cena')) {
-      return Icons.soup_kitchen_outlined;
+      return lucide.LucideIcons.chefHat;
     }
     if (titulo.contains('barrer') || titulo.contains('limpiar')) {
-      return Icons.cleaning_services_outlined;
+      return lucide.LucideIcons.brush;
     }
-    if (titulo.contains('mesa')) return Icons.table_restaurant_outlined;
-    if (titulo.contains('juguete')) return Icons.toys_outlined;
-    if (titulo.contains('basura')) return Icons.delete_outline;
+    if (titulo.contains('mesa')) return lucide.LucideIcons.utensils;
+    if (titulo.contains('juguete')) return lucide.LucideIcons.gamepad2;
+    if (titulo.contains('basura')) return lucide.LucideIcons.trash2;
     if (titulo.contains('estudiar') || titulo.contains('escuela')) {
-      return Icons.menu_book_outlined;
+      return lucide.LucideIcons.bookOpen;
     }
-    return CategoriaTarea.iconoDe(task.categoria);
+    return lucideIconData(CategoriaTarea.icono3dDe(task.categoria).name);
   }
 }
 
@@ -4418,6 +4270,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
   String _icono = '';
   final Set<int> _integrantesIds = {};
   bool _puntosManual = false;
+  bool _iconoManual = false;
 
   /// Si el título coincide con el catálogo y el admin no tocó los campos,
   /// rellena puntos/categoría/dificultad/icono por defecto.
@@ -4439,7 +4292,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
           _dificultad = c.dificultad;
           cambia = true;
         }
-        if (_icono != c.icono) {
+        if (!_iconoManual && _icono != c.icono) {
           _icono = c.icono;
           cambia = true;
         }
@@ -4466,6 +4319,7 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
     _tituloController.addListener(_autofillDesdeCatalogo);
     if (widget.initialData != null) {
       final d = widget.initialData!;
+      _iconoManual = true;
       _tituloController.text = d['titulo'] as String? ?? '';
       _descripcionController.text = d['descripcion'] as String? ?? '';
       _puntosController.text = (d['puntos'] as int?)?.toString() ?? '0';
@@ -4551,42 +4405,21 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
                 onChanged: (v) => setState(() => _categoria = v!),
               ),
               const SizedBox(height: 12),
-              // Icono de la tarea: el del Libro de Tareas si tiene; si no,
-              // el de la categoría. Vive en el formulario para que se vea
-              // al prellenar y se guarde con la tarea.
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Color(
-                        CategoriaTarea.colorDe(_categoria),
-                      ).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icono3D(
-                      tipo: _icono.isEmpty
-                          ? CategoriaTarea.icono3dDe(_categoria)
-                          : Icono3DTipo.porNombre(_icono),
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _icono.isEmpty
-                          ? 'Icono por defecto de la categoría'
-                          : 'Icono del Libro de Tareas',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: textoSuaveTema(context),
-                      ),
-                    ),
-                  ),
-                ],
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Icono',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 8),
+              LucideIconSelector(
+                selectedIcon: _icono,
+                showAuto: true,
+                onSelected: (icono) => setState(() {
+                  _icono = icono;
+                  _iconoManual = true;
+                }),
               ),
               ListTile(
                 title: Text(

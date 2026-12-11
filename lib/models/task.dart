@@ -14,8 +14,8 @@ class Task {
   final String dia;
   final String categoria;
 
-  /// Icono 3D propio (nombre de [Icono3DTipo]) elegido en el Libro de
-  /// Tareas. Vacío = usar el icono por defecto de la categoría.
+  /// Nombre Lucide elegido para la tarea; conserva también nombres antiguos
+  /// de [Icono3DTipo]. Vacío = usar el icono por defecto de la categoría.
   final String icono;
 
   const Task({
@@ -96,8 +96,10 @@ class Task {
     );
   }
 
-  /// Icono 3D de la tarea: el propio (del Libro de Tareas) si existe; si no,
-  /// el de la categoría.
+  /// Resuelve nombres de icono antiguos al tipo 3D correspondiente.
+  ///
+  /// Los nombres Lucide nuevos deben representarse con `lucideIconData`.
+  @Deprecated('Use icono with lucideIconData for rendering.')
   Icono3DTipo get icono3d => icono.isEmpty
       ? CategoriaTarea.icono3dDe(categoria)
       : Icono3DTipo.porNombre(icono);

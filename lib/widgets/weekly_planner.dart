@@ -6,7 +6,7 @@ import '../models/task.dart';
 import '../models/user.dart';
 import '../theme/app_theme.dart';
 import 'empty_state.dart';
-import 'icono3d.dart';
+import 'lucide_icon_selector.dart';
 import 'user_avatar.dart';
 
 /// Planificador semanal unificado (sustituye las pestañas Semana/Tareas/Catálogo).
@@ -936,16 +936,17 @@ class _QuickAddState extends State<_QuickAdd> {
                         ),
                         child: Row(
                           children: [
-                            c.icono.isEmpty
-                                ? Icon(
-                                    CategoriaTarea.iconoDe(c.categoria),
-                                    size: 14,
-                                    color: AppColors.verdeOscuro,
-                                  )
-                                : Icono3D(
-                                    tipo: Icono3DTipo.porNombre(c.icono),
-                                    size: 18,
-                                  ),
+                            Icon(
+                              lucideIconData(
+                                c.icono.isEmpty
+                                    ? CategoriaTarea.icono3dDe(c.categoria).name
+                                    : c.icono,
+                              ),
+                              size: 18,
+                              color: c.icono.isEmpty
+                                  ? AppColors.verdeOscuro
+                                  : lucideIconColor(c.icono),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(

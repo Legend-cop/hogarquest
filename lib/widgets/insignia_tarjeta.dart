@@ -2,35 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 
 import '../theme/app_theme.dart';
-
-IconData _iconoInsignia(String icono) => switch (icono.toLowerCase()) {
-  'military_tech' || 'medal' => lucide.LucideIcons.medal,
-  'local_fire_department' || 'flame' => lucide.LucideIcons.flame,
-  'flash_on' || 'zap' => lucide.LucideIcons.zap,
-  'schedule' ||
-  'calendar_month' ||
-  'calendar_today' ||
-  'clock' => lucide.LucideIcons.clock,
-  'task_alt' || 'check_circle' || 'check' => lucide.LucideIcons.checkCircle,
-  'groups' || 'usersround' => lucide.LucideIcons.usersRound,
-  'cleaning_services' || 'broom' => lucide.LucideIcons.broom,
-  'restaurant' || 'chefhat' || 'chef_hat' => lucide.LucideIcons.chefHat,
-  'inventory_2' || 'package' => lucide.LucideIcons.package,
-  'star' || 'estrella' => lucide.LucideIcons.star,
-  'favorite' || 'corazon' || 'heart' => lucide.LucideIcons.heart,
-  'school' || 'birrete' || 'graduationcap' => lucide.LucideIcons.graduationCap,
-  'menu_book' || 'libro' || 'bookopen' => lucide.LucideIcons.bookOpen,
-  'handshake' || 'apreton' => lucide.LucideIcons.handshake,
-  'flag' || 'bandera' => lucide.LucideIcons.flag,
-  'checklist' || 'listchecks' => lucide.LucideIcons.listChecks,
-  'home' || 'house' || 'casita' => lucide.LucideIcons.house,
-  'gift' || 'regalo' => lucide.LucideIcons.gift,
-  'key' || 'llave' || 'keyround' => lucide.LucideIcons.keyRound,
-  'park' || 'planta' || 'sprout' => lucide.LucideIcons.sprout,
-  'crown' => lucide.LucideIcons.crown,
-  'award' => lucide.LucideIcons.award,
-  _ => lucide.LucideIcons.trophy,
-};
+import 'lucide_icon_selector.dart';
 
 /// Tarjeta de insignia con icono Lucide y estado bloqueado.
 class InsigniaTarjeta extends StatelessWidget {
@@ -100,7 +72,7 @@ class InsigniaTarjeta extends StatelessWidget {
                 ),
                 Center(
                   child: Icon(
-                    _iconoInsignia(icono),
+                    lucideIconData(icono),
                     size: size * 0.52,
                     color: iconColor,
                   ),

@@ -14,8 +14,8 @@ import '../widgets/empty_state.dart';
 import '../widgets/mascots.dart';
 import '../widgets/hq_design.dart';
 import '../widgets/duo_widgets.dart';
-import '../widgets/icons3d.dart';
 import '../widgets/insignia_tarjeta.dart';
+import '../widgets/lucide_icon_selector.dart';
 import '../widgets/playful_motion.dart';
 import '../widgets/user_avatar.dart';
 
@@ -1318,7 +1318,7 @@ class _MetaProgreso {
   final int valor;
   final int max;
 
-  /// Nombre del icono 3D de la colección (ver `insignia3D`).
+  /// Nombre Lucide guardado en la meta.
   final String icono;
 
   const _MetaProgreso({
@@ -1346,7 +1346,13 @@ class _LogroIcono extends StatelessWidget {
             : const Color(0xFFC9F4D6),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Center(child: insignia3D(icono, size: 28, animar: false)),
+      child: Center(
+        child: Icon(
+          lucideIconData(icono),
+          size: 28,
+          color: lucideIconColor(icono),
+        ),
+      ),
     );
   }
 }
@@ -1672,32 +1678,6 @@ class _FamaTabState extends State<_FamaTab> {
 // GESTIÓN DE INSIGNIAS (solo admin): CRUD persistente del catálogo de logros.
 // ---------------------------------------------------------------------------
 
-/// Colección de iconos disponibles para las insignias (22).
-const List<String> _iconosInsignia = [
-  'emoji_events',
-  'military_tech',
-  'star',
-  'local_fire_department',
-  'flash_on',
-  'schedule',
-  'task_alt',
-  'checklist',
-  'flag',
-  'check_circle',
-  'favorite',
-  'school',
-  'menu_book',
-  'handshake',
-  'groups',
-  'home',
-  'gift',
-  'key',
-  'park',
-  'cleaning_services',
-  'restaurant',
-  'inventory_2',
-];
-
 class _GestionarInsignias extends StatefulWidget {
   final Future<void> Function()? onChanged;
   const _GestionarInsignias({this.onChanged});
@@ -1855,7 +1835,11 @@ class _InsigniaCard extends StatelessWidget {
               color: amarilloFondoTema(context),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: insignia3D(insignia.icono, size: 24, animar: false),
+            child: Icon(
+              lucideIconData(insignia.icono),
+              size: 24,
+              color: lucideIconColor(insignia.icono),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1960,7 +1944,7 @@ class _InsigniaFormDialogState extends State<_InsigniaFormDialog> {
       text: widget.inicial?.descripcion ?? '',
     );
     _meta = TextEditingController(text: (widget.inicial?.meta ?? 1).toString());
-    _icono = widget.inicial?.icono ?? 'emoji_events';
+    _icono = widget.inicial?.icono ?? 'trophy';
     _metrica = widget.inicial?.metrica ?? 'tareas';
   }
 
@@ -2027,45 +2011,9 @@ class _InsigniaFormDialogState extends State<_InsigniaFormDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: amarilloFondoTema(context),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: insignia3D(_icono, size: 34, animar: false),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final i in _iconosInsignia)
-                    GestureDetector(
-                      onTap: () => setState(() => _icono = i),
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: _icono == i
-                              ? amarilloFondoTema(context)
-                              : superficieTema(context),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _icono == i
-                                ? AppColors.amarillo
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: insignia3D(i, size: 26, animar: false),
-                      ),
-                    ),
-                ],
+              LucideIconSelector(
+                selectedIcon: _icono,
+                onSelected: (icono) => setState(() => _icono = icono),
               ),
             ],
           ),
@@ -2122,7 +2070,11 @@ class _LogroCard extends StatelessWidget {
               color: amarilloFondoTema(context),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: insignia3D(logro.icono, size: 24, animar: false),
+            child: Icon(
+              lucideIconData(logro.icono),
+              size: 24,
+              color: lucideIconColor(logro.icono),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2223,7 +2175,7 @@ class _LogroFormDialogState extends State<_LogroFormDialog> {
     super.initState();
     _nombre = TextEditingController(text: widget.inicial?.nombre ?? '');
     _meta = TextEditingController(text: (widget.inicial?.meta ?? 1).toString());
-    _icono = widget.inicial?.icono ?? 'emoji_events';
+    _icono = widget.inicial?.icono ?? 'trophy';
     _tipo = widget.inicial?.tipo ?? 'tareas';
   }
 
@@ -2282,45 +2234,9 @@ class _LogroFormDialogState extends State<_LogroFormDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: amarilloFondoTema(context),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: insignia3D(_icono, size: 34, animar: false),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final i in _iconosInsignia)
-                    GestureDetector(
-                      onTap: () => setState(() => _icono = i),
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: _icono == i
-                              ? amarilloFondoTema(context)
-                              : superficieTema(context),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _icono == i
-                                ? AppColors.amarillo
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: insignia3D(i, size: 26, animar: false),
-                      ),
-                    ),
-                ],
+              LucideIconSelector(
+                selectedIcon: _icono,
+                onSelected: (icono) => setState(() => _icono = icono),
               ),
             ],
           ),
