@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -17,6 +18,7 @@ import 'screens/navegacion_principal.dart';
 import 'screens/nino_gate_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/household_setup_screen.dart';
+import 'screens/demo_preview_screen.dart';
 import 'screens/pin_gate_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/biometria_service.dart';
@@ -32,6 +34,11 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (const bool.fromEnvironment('HQ_LOCAL_DEMO')) {
+    runApp(const DemoPreviewApp());
+    return;
+  }
+  LucideIcons.forceCompileTimeTreeShaking();
   // Captura errores de construcción/layout y los muestra en pantalla.
   FlutterError.onError = (details) {
     _reportarError(details.exceptionAsString(), details.stack);

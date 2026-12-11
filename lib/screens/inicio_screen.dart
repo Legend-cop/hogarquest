@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +19,7 @@ import '../widgets/hq_logo.dart';
 import '../widgets/level_progress.dart';
 import '../widgets/mascots.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/approval_chart.dart';
 import 'navegacion_principal.dart' show ControlPestanas;
 
 /// Fecha en mayúsculas y español: "VIERNES, 25 DE SEPTIEMBRE".
@@ -285,7 +287,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.bolt,
+                        lucide.LucideIcons.zap,
                         color: AppColors.amarillo,
                         size: 18,
                       ),
@@ -349,7 +351,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                     children: [
                       IconButton(
                         icon: Icon(
-                          Icons.notifications_outlined,
+                          lucide.LucideIcons.bell,
                           color: textoTema(context),
                         ),
                         tooltip: 'Pendientes de aprobación',
@@ -391,7 +393,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                       child: _MetricMini(
                         '$integrantes',
                         'Integrantes',
-                        Icons.groups_rounded,
+                        lucide.LucideIcons.usersRound,
                         esOscuro(context)
                             ? azulFondoTema(context)
                             : const Color(0xFFBDEEFF),
@@ -403,7 +405,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                       child: _MetricMini(
                         '$pendientes',
                         'Pendientes',
-                        Icons.notifications_active_rounded,
+                        lucide.LucideIcons.bellRing,
                         esOscuro(context)
                             ? amarilloFondoTema(context)
                             : const Color(0xFFFFF0A6),
@@ -415,7 +417,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                       child: _MetricMini(
                         '$totalPuntos',
                         'Puntos XP',
-                        Icons.star_rounded,
+                        lucide.LucideIcons.star,
                         esOscuro(context)
                             ? verdeFondoTema(context)
                             : const Color(0xFFC8F7CB),
@@ -427,7 +429,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                       child: _MetricMini(
                         '$tareasActivas',
                         'Tareas',
-                        Icons.task_alt_rounded,
+                        lucide.LucideIcons.circleCheck,
                         esOscuro(context)
                             ? rosaFondoTema(context)
                             : const Color(0xFFFFD8E4),
@@ -442,8 +444,10 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
             Text(
               'Accesos rápidos',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 20,
+                fontSize: 24,
+                height: 1.33,
                 fontWeight: FontWeight.w900,
+                letterSpacing: 0,
                 color: textoTema(context),
               ),
             ),
@@ -452,7 +456,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
               children: [
                 Expanded(
                   child: _QuickAccessCard(
-                    icon: Icons.person_add_alt_1,
+                    icon: lucide.LucideIcons.userRoundPlus,
                     title: 'Integrantes',
                     iconColor: const Color(0xFF27B6EE),
                     backgroundColor: const Color(0xFFE8F8FC),
@@ -464,7 +468,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _QuickAccessCard(
-                    icon: Icons.calendar_month_outlined,
+                    icon: lucide.LucideIcons.calendarDays,
                     title: 'Tareas',
                     iconColor: AppColors.verde,
                     backgroundColor: const Color(0xFFE4F3EA),
@@ -475,7 +479,7 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _QuickAccessCard(
-                    icon: Icons.card_giftcard,
+                    icon: lucide.LucideIcons.gift,
                     title: 'Premios',
                     iconColor: AppColors.amarilloOscuro,
                     backgroundColor: const Color(0xFFFFF6D6),
@@ -487,74 +491,10 @@ class _AdminHomeViewState extends State<_AdminHomeView> {
               ],
             ),
             const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: superficieTema(context),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: esOscuro(context)
-                      ? Colors.white24
-                      : const Color(0xFFD4E5DA),
-                  width: 1.5,
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Aprobaciones de tareas',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: textoTema(context),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Esta semana',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: textoSuaveTema(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      _TrendPill(
-                        puntosActuales: puntosEstaSemana,
-                        puntosAnteriores: puntosSemanaAnterior,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  BarChart(
-                    data: puntosSemana,
-                    valueLabel: (cantidad) =>
-                        '$cantidad ${cantidad == 1 ? 'tarea' : 'tareas'}',
-                    labelFor: (fecha) => const [
-                      'D',
-                      'L',
-                      'M',
-                      'X',
-                      'J',
-                      'V',
-                      'S',
-                    ][fecha.weekday % 7],
-                    barHeight: 100,
-                    solidBars: true,
-                    flatBottomBars: true,
-                    showBaseline: true,
-                  ),
-                ],
-              ),
+            AprobacionesChartCard(
+              data: puntosSemana,
+              puntosActuales: puntosEstaSemana,
+              puntosAnteriores: puntosSemanaAnterior,
             ),
             const SizedBox(height: 16),
             _ApprovalShortcut(
@@ -616,7 +556,7 @@ class _ApprovalShortcut extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
-                  Icons.auto_awesome_rounded,
+                  lucide.LucideIcons.sparkles,
                   color: Color(0xFF173B2F),
                   size: 29,
                 ),
@@ -654,7 +594,7 @@ class _ApprovalShortcut extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const Icon(
-                Icons.chevron_right_rounded,
+                lucide.LucideIcons.chevronRight,
                 color: Colors.white,
                 size: 26,
               ),
@@ -718,10 +658,11 @@ class _MetricMini extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: compact ? 9 : 12,
-            height: 1,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 0.15,
+            fontSize: 10,
+            height: 1.33,
+            fontWeight: FontWeight.w800,
+            fontFamily: Theme.of(context).textTheme.bodySmall?.fontFamily,
+            letterSpacing: 0,
             color: labelColor,
           ),
         );
@@ -884,7 +825,7 @@ class _QuickAccessCardState extends State<_QuickAccessCard> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.w900,
                   color: textoTema(context),
                 ),
@@ -1106,7 +1047,7 @@ class _ChildHomeViewState extends State<_ChildHomeView> {
                     children: [
                       Expanded(
                         child: _HomeStatCard(
-                          icon: Icons.local_fire_department_outlined,
+                          icon: lucide.LucideIcons.flame,
                           value:
                               '${user.racha} ${user.racha == 1 ? 'día' : 'días'}',
                           label: 'DE RACHA',
@@ -1117,7 +1058,7 @@ class _ChildHomeViewState extends State<_ChildHomeView> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _HomeStatCard(
-                          icon: Icons.bolt_outlined,
+                          icon: lucide.LucideIcons.zap,
                           value: '${user.puntosTotales} XP',
                           label: 'ACUMULADO',
                           background: azulFondoTema(context),
@@ -1198,7 +1139,7 @@ class _ComenzarTareasButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.rocket_launch_outlined,
+                    lucide.LucideIcons.rocket,
                     color: AppColors.verdeProfundo,
                   ),
                   SizedBox(width: 10),
@@ -1358,59 +1299,6 @@ class _HomeDataCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(18),
       child: child,
-    );
-  }
-}
-
-/// Chip con la variación porcentual de la última semana vs. la anterior.
-class _TrendPill extends StatelessWidget {
-  final int puntosActuales;
-  final int puntosAnteriores;
-
-  const _TrendPill({
-    required this.puntosActuales,
-    required this.puntosAnteriores,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (puntosAnteriores <= 0) {
-      final texto = puntosActuales > 0 ? 'NUEVO' : 'SIN DATOS';
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: verdeFondoTema(context),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          texto,
-          style: TextStyle(
-            color: esOscuro(context) ? AppColors.verde : AppColors.verdeOscuro,
-            fontWeight: FontWeight.w900,
-            fontSize: 11,
-          ),
-        ),
-      );
-    }
-
-    final cambio =
-        ((puntosActuales - puntosAnteriores) * 100 / puntosAnteriores).round();
-    final positivo = cambio >= 0;
-    final color = positivo ? AppColors.verdeOscuro : AppColors.rojo;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        '${positivo ? '+' : ''}$cambio%',
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w900,
-          fontSize: 11,
-        ),
-      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 
 import '../db/photo_picker.dart';
@@ -217,7 +218,7 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
               Expanded(
                 child: DuoButton(
                   label: 'Nueva',
-                  icon: Icons.add,
+                  icon: lucide.LucideIcons.plus,
                   onPressed: () => _nuevaRecompensa(context),
                 ),
               ),
@@ -227,8 +228,8 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
                     ? 'Canjes ($_canjesPendientes)'
                     : 'Canjes',
                 icon: _canjesPendientes > 0
-                    ? Icons.notifications_active
-                    : Icons.history,
+                    ? lucide.LucideIcons.bellRing
+                    : lucide.LucideIcons.clock3,
                 fullWidth: false,
                 onPressed: () => showDialog(
                   context: context,
@@ -242,7 +243,7 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
           child: _recompensas.isEmpty
               ? const EmptyState(
                   mascota: MascotType.sushito,
-                  icon: Icons.card_giftcard,
+                  icon: lucide.LucideIcons.gift,
                   message: 'No hay recompensas disponibles',
                   hint:
                       'Crea una recompensa para incentivar a los integrantes.',
@@ -250,22 +251,33 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 800),
-                    child: GridView.builder(
-                      padding: const EdgeInsets.all(12),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 260,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            childAspectRatio: 0.72,
-                          ),
-                      itemCount: _recompensas.length,
-                      itemBuilder: (context, i) {
-                        final r = _recompensas[i];
-                        return _RewardGridCard(
-                          reward: r,
-                          onEditar: () => _editarRecompensa(context, r),
-                          onEliminar: () => _eliminarRecompensa(context, r),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columnas = constraints.maxWidth >= 760 ? 3 : 2;
+                        final anchoTarjeta =
+                            (constraints.maxWidth - 24 - (columnas - 1) * 12) /
+                            columnas;
+                        final proporcion = (anchoTarjeta / 260)
+                            .clamp(0.48, 1.08)
+                            .toDouble();
+                        return GridView.builder(
+                          padding: const EdgeInsets.all(12),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columnas,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: proporcion,
+                              ),
+                          itemCount: _recompensas.length,
+                          itemBuilder: (context, i) {
+                            final r = _recompensas[i];
+                            return _RewardGridCard(
+                              reward: r,
+                              onEditar: () => _editarRecompensa(context, r),
+                              onEliminar: () => _eliminarRecompensa(context, r),
+                            );
+                          },
                         );
                       },
                     ),
@@ -273,45 +285,6 @@ class _AdminRewardsViewState extends State<_AdminRewardsView> {
                 ),
         ),
       ],
-    );
-  }
-}
-
-/// Chip dorado con los puntos de una recompensa.
-class _OroChip extends StatelessWidget {
-  final int pts;
-  const _OroChip({required this.pts});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.amarillo.withValues(alpha: 0.18)
-            : AppColors.amarilloFondo,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.monetization_on,
-            size: 14,
-            color: AppColors.amarillo,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$pts pts',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: isDark ? AppColors.amarillo : AppColors.grisOscuro,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -336,10 +309,15 @@ class _MiniAccionGrid extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Icon(icono, size: 17, color: color),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icono, size: 19, color: color),
         ),
       ),
     );
@@ -370,6 +348,7 @@ class _RewardGridCardState extends State<_RewardGridCard> {
   Widget build(BuildContext context) {
     final r = widget.reward;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final icono = _iconoRecompensa(r.nombre);
     final siempreVisible = kIsWeb
         ? (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS)
@@ -381,27 +360,41 @@ class _RewardGridCardState extends State<_RewardGridCard> {
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isDark ? AppColors.superficieOscura : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: _hover
                 ? AppColors.verde
                 : (isDark
                       ? AppColors.grisMedio.withValues(alpha: 0.3)
-                      : AppColors.linea),
+                      : const Color(0xFFD8E8DC)),
             width: 2,
           ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x263D8C62),
+              offset: Offset(0, 6),
+              blurRadius: 0,
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              height: 86,
+              height: 100,
               decoration: BoxDecoration(
-                color: AppColors.amarillo.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFFFF0A8),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x3DE6C94F),
+                    offset: Offset(0, 4),
+                    blurRadius: 0,
+                  ),
+                ],
               ),
               child: (r.foto.isNotEmpty || r.fotoLocal.isNotEmpty)
                   ? Center(
@@ -411,67 +404,67 @@ class _RewardGridCardState extends State<_RewardGridCard> {
                           url: _resolverFoto(r.foto),
                           local: r.fotoLocal,
                           size: 78,
-                          placeholder: const Icon(
-                            Icons.card_giftcard,
-                            color: AppColors.azul,
-                            size: 34,
+                          placeholder: Icon(
+                            icono,
+                            color: AppColors.verdeProfundo,
+                            size: 36,
                           ),
                         ),
                       ),
                     )
-                  : const Center(
+                  : Center(
                       child: Icon(
-                        Icons.card_giftcard,
-                        color: AppColors.azul,
+                        icono,
+                        color: AppColors.verdeProfundo,
                         size: 36,
                       ),
                     ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             Text(
               r.nombre,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-            ),
-            const SizedBox(height: 2),
-            Expanded(
-              child: Text(
-                r.descripcion,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: textoSuaveTema(context)),
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+                height: 1.15,
+                color: isDark ? textoTema(context) : AppColors.verdeProfundo,
               ),
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _OroChip(pts: r.costoPuntos),
-                const Spacer(),
-                AnimatedOpacity(
-                  duration: const Duration(milliseconds: 120),
-                  opacity: mostrar ? 1 : 0,
-                  child: mostrar
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _MiniAccionGrid(
-                              icono: Icons.edit,
-                              color: AppColors.azul,
-                              tooltip: 'Editar',
-                              onPressed: widget.onEditar,
-                            ),
-                            _MiniAccionGrid(
-                              icono: Icons.delete,
-                              color: AppColors.rojo,
-                              tooltip: 'Eliminar',
-                              onPressed: widget.onEliminar,
-                            ),
-                          ],
-                        )
-                      : const SizedBox(width: 8),
-                ),
-              ],
+            const SizedBox(height: 5),
+            Text(
+              '${r.costoPuntos} pts',
+              style: const TextStyle(
+                color: Color(0xFF4F3A22),
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+              ),
+            ),
+            const Spacer(),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 120),
+              opacity: mostrar ? 1 : 0,
+              child: mostrar
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: DuoButton(
+                            label: 'Editar',
+                            icon: lucide.LucideIcons.pencil,
+                            onPressed: widget.onEditar,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _MiniAccionGrid(
+                          icono: lucide.LucideIcons.trash2,
+                          color: AppColors.rojo,
+                          tooltip: 'Eliminar',
+                          onPressed: widget.onEliminar,
+                        ),
+                      ],
+                    )
+                  : const SizedBox(height: 48),
             ),
           ],
         ),
@@ -558,7 +551,9 @@ class _EntregaCanjesDialogState extends State<_EntregaCanjesDialog> {
                           ? AppColors.amarilloFondo
                           : AppColors.verdeFondo,
                       child: Icon(
-                        pendientes ? Icons.card_giftcard : Icons.check,
+                        pendientes
+                            ? lucide.LucideIcons.gift
+                            : lucide.LucideIcons.check,
                         color: pendientes
                             ? AppColors.amarilloOscuro
                             : AppColors.verde,
@@ -587,7 +582,10 @@ class _EntregaCanjesDialogState extends State<_EntregaCanjesDialog> {
                     ),
                     if (!pendientes) ...[
                       const SizedBox(width: 8),
-                      const Icon(Icons.verified, color: AppColors.verde),
+                      const Icon(
+                        lucide.LucideIcons.badgeCheck,
+                        color: AppColors.verde,
+                      ),
                     ],
                   ],
                 ),
@@ -748,8 +746,7 @@ class _RewardFormDialogState extends State<_RewardFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    return HqFormDialog(
       title: Text(
         widget.initialData == null ? 'Nueva recompensa' : 'Editar recompensa',
       ),
@@ -793,21 +790,24 @@ class _RewardFormDialogState extends State<_RewardFormDialog> {
                         url: _resolverFoto(_foto),
                         local: _fotoLocal,
                         size: 56,
-                        placeholder: const Icon(Icons.image),
+                        placeholder: const Icon(lucide.LucideIcons.image),
                       ),
                     ),
                   DuoButton(
                     label: _foto.isEmpty && _fotoLocal.isEmpty
                         ? 'Añadir foto'
                         : 'Cambiar foto',
-                    icon: Icons.photo_camera,
+                    icon: lucide.LucideIcons.camera,
                     fullWidth: false,
                     loading: _subiendo,
                     onPressed: _subiendo ? null : _elegirFoto,
                   ),
                   if (_foto.isNotEmpty || _fotoLocal.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.clear, color: AppColors.rojo),
+                      icon: const Icon(
+                        lucide.LucideIcons.x,
+                        color: AppColors.rojo,
+                      ),
                       tooltip: 'Quitar foto',
                       onPressed: () => setState(() {
                         _foto = '';
@@ -944,7 +944,7 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.bolt_rounded,
+                      lucide.LucideIcons.zap,
                       color: AppColors.amarilloOscuro,
                       size: 18,
                     ),
@@ -969,7 +969,7 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
           child: _recompensas.isEmpty
               ? const EmptyState(
                   mascota: MascotType.gatito,
-                  icon: Icons.card_giftcard,
+                  icon: lucide.LucideIcons.gift,
                   message: 'No hay recompensas disponibles para canjear',
                   hint: 'Contacta al administrador para agregar recompensas.',
                 )
@@ -978,13 +978,9 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                     final gridWidth = constraints.maxWidth
                         .clamp(0.0, 800.0)
                         .toDouble();
-                    final cols = gridWidth >= 760
-                        ? 3
-                        : gridWidth >= 520
-                        ? 2
-                        : 1;
+                    final cols = gridWidth >= 760 ? 3 : 2;
                     final cardWidth = (gridWidth - 24 - (cols - 1) * 12) / cols;
-                    final ratio = (cardWidth / 260).clamp(0.9, 1.8).toDouble();
+                    final ratio = cardWidth / 300.0;
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 800),
@@ -1013,7 +1009,7 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Icon(
-                                      Icons.lock_outline_rounded,
+                                      lucide.LucideIcons.lockKeyhole,
                                       color: AppColors.rojo,
                                       size: 28,
                                     ),
@@ -1085,8 +1081,27 @@ class _UserRewardsViewState extends State<_UserRewardsView> {
   }
 }
 
-/// Tarjeta de recompensa para el integrante: foto, chip dorado y botón
-/// "Canjear" compacto estilo Duolingo.
+IconData _iconoRecompensa(String nombre) {
+  final normalizado = nombre.toLowerCase();
+  if (normalizado.contains('película') ||
+      normalizado.contains('pelicula') ||
+      normalizado.contains('cine')) {
+    return lucide.LucideIcons.clapperboard;
+  }
+  if (normalizado.contains('postre') ||
+      normalizado.contains('pastel') ||
+      normalizado.contains('torta')) {
+    return lucide.LucideIcons.cakeSlice;
+  }
+  if (normalizado.contains('juego') || normalizado.contains('videojuego')) {
+    return lucide.LucideIcons.gamepad2;
+  }
+  if (normalizado.contains('helado')) return lucide.LucideIcons.iceCreamBowl;
+  if (normalizado.contains('pizza')) return lucide.LucideIcons.pizza;
+  return lucide.LucideIcons.gift;
+}
+
+/// Tarjeta de recompensa para el integrante.
 class _UserRewardCard extends StatelessWidget {
   final Reward reward;
   final bool jaCanjeado;
@@ -1200,25 +1215,6 @@ class _UserRewardCard extends StatelessWidget {
       ),
     );
   }
-
-  static IconData _iconoRecompensa(String nombre) {
-    final normalizado = nombre.toLowerCase();
-    if (normalizado.contains('película') ||
-        normalizado.contains('pelicula') ||
-        normalizado.contains('cine')) {
-      return Icons.movie_creation_outlined;
-    }
-    if (normalizado.contains('postre') ||
-        normalizado.contains('pastel') ||
-        normalizado.contains('torta')) {
-      return Icons.cake_outlined;
-    }
-    if (normalizado.contains('juego') || normalizado.contains('videojuego')) {
-      return Icons.sports_esports_outlined;
-    }
-    if (normalizado.contains('helado')) return Icons.icecream_outlined;
-    return Icons.card_giftcard_outlined;
-  }
 }
 
 class _BotonCanje extends StatelessWidget {
@@ -1260,7 +1256,9 @@ class _BotonCanje extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  bloqueado ? Icons.lock_outline : Icons.card_giftcard,
+                  bloqueado
+                      ? lucide.LucideIcons.lockKeyhole
+                      : lucide.LucideIcons.gift,
                   color: texto,
                   size: 18,
                 ),
@@ -1308,7 +1306,7 @@ class _MisCanjes extends StatelessWidget {
                   radius: 16,
                   backgroundColor: AppColors.amarillo.withValues(alpha: 0.2),
                   child: const Icon(
-                    Icons.card_giftcard,
+                    lucide.LucideIcons.gift,
                     color: AppColors.amarilloOscuro,
                     size: 18,
                   ),

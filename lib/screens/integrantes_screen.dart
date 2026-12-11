@@ -707,7 +707,7 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
   @override
   Widget build(BuildContext context) {
     final edad = _edadDe(_fechaNacimiento);
-    return AlertDialog(
+    return HqFormDialog(
       title: Text(
         widget.usuario == null ? 'Nuevo integrante' : 'Editar integrante',
       ),

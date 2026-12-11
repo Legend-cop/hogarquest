@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 
 import '../models/assignment.dart';
@@ -13,7 +14,6 @@ import '../widgets/empty_state.dart';
 import '../widgets/mascots.dart';
 import '../widgets/hq_design.dart';
 import '../widgets/duo_widgets.dart';
-import '../widgets/icono3d.dart';
 import '../widgets/icons3d.dart';
 import '../widgets/insignia_tarjeta.dart';
 import '../widgets/playful_motion.dart';
@@ -94,21 +94,21 @@ class _RankingScreenState extends State<RankingScreen> {
     }
     return [
       _Recorde(
-        icon: Icons.local_fire_department,
+        icon: lucide.LucideIcons.flame,
         titulo: 'Mejor racha',
         valor: '${racha.racha} días',
         detalle: racha.nombre,
         color: AppColors.rojo,
       ),
       _Recorde(
-        icon: Icons.bolt,
+        icon: lucide.LucideIcons.zap,
         titulo: 'Más XP',
         valor: '${xp.puntosTotales} XP',
         detalle: xp.nombre,
         color: AppColors.amarillo,
       ),
       _Recorde(
-        icon: Icons.check_circle,
+        icon: lucide.LucideIcons.check,
         titulo: 'Más tareas completadas',
         valor: '${maxCompletadas < 0 ? 0 : maxCompletadas} tareas',
         detalle: masTareas?.nombre ?? '',
@@ -174,16 +174,7 @@ class _RankingScreenState extends State<RankingScreen> {
             child: ReferenciaTitulo(
               esAdmin ? 'COMPITE EN FAMILIA' : 'CLASIFICACIÓN FAMILIAR',
               esAdmin ? 'Ranking' : 'Mi ranking',
-              icono: esAdmin ? Icono3DTipo.estrella : null,
-              actions: esAdmin
-                  ? const []
-                  : const [
-                      Icon(
-                        Icons.emoji_events_outlined,
-                        color: AppColors.amarillo,
-                        size: 36,
-                      ),
-                    ],
+              leadingIcon: lucide.LucideIcons.star,
             ),
           ),
           Padding(
@@ -192,9 +183,9 @@ class _RankingScreenState extends State<RankingScreen> {
               index: _seccion,
               onChanged: (i) => setState(() => _seccion = i),
               items: const [
-                (icon: Icons.groups_outlined, label: 'Familiar'),
-                (icon: Icons.military_tech_outlined, label: 'Liga'),
-                (icon: Icons.workspace_premium_outlined, label: 'Fama'),
+                (icon: lucide.LucideIcons.usersRound, label: 'Familiar'),
+                (icon: lucide.LucideIcons.medal, label: 'Liga'),
+                (icon: lucide.LucideIcons.award, label: 'Fama'),
               ],
             ),
           ),
@@ -226,17 +217,20 @@ class _RankingScreenState extends State<RankingScreen> {
           if (esAdmin)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: SegmentTabs(
-                const ['Semanal', 'Mensual'],
-                _periodo,
-                (i) => setState(() => _periodo = i),
+              child: PillSegment(
+                index: _periodo,
+                onChanged: (i) => setState(() => _periodo = i),
+                items: const [
+                  (icon: lucide.LucideIcons.calendarDays, label: 'Semanal'),
+                  (icon: lucide.LucideIcons.calendarRange, label: 'Mensual'),
+                ],
               ),
             ),
           const Padding(
             padding: EdgeInsets.only(top: 24),
             child: EmptyState(
               mascota: MascotType.pepita,
-              icon: Icons.leaderboard,
+              icon: lucide.LucideIcons.barChart3,
               message: 'No hay integrantes activos',
               hint:
                   'Activa o sincroniza los perfiles infantiles para mostrar el ranking.',
@@ -246,7 +240,6 @@ class _RankingScreenState extends State<RankingScreen> {
       );
     }
 
-    final conPodio = items.length >= 3;
     return ListView(
       padding: const EdgeInsets.only(bottom: 20),
       children: [
@@ -257,13 +250,13 @@ class _RankingScreenState extends State<RankingScreen> {
               index: _periodo,
               onChanged: (i) => setState(() => _periodo = i),
               items: const [
-                (icon: Icons.view_week_outlined, label: 'Semanal'),
-                (icon: Icons.calendar_month_outlined, label: 'Mensual'),
+                (icon: lucide.LucideIcons.calendarDays, label: 'Semanal'),
+                (icon: lucide.LucideIcons.calendarRange, label: 'Mensual'),
               ],
             ),
           ),
-        if (conPodio) _Podio(top3: items.sublist(0, 3)),
-        for (var i = conPodio ? 3 : 0; i < items.length; i++)
+        _Podio(top3: items.take(3).toList()),
+        for (var i = 3; i < items.length; i++)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: _RankRow(
@@ -325,7 +318,7 @@ class _RankingScreenState extends State<RankingScreen> {
             child: Row(
               children: [
                 Icon(
-                  Icons.lock_outline,
+                  lucide.LucideIcons.lockKeyhole,
                   size: 16,
                   color: textoSuaveTema(context),
                 ),
@@ -588,7 +581,7 @@ class _PosicionLiga extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: const Icon(
-              Icons.military_tech_outlined,
+              lucide.LucideIcons.medal,
               color: Color(0xFF173B33),
               size: 42,
             ),
@@ -618,7 +611,7 @@ class _LigasSeccion extends StatefulWidget {
 class _LigasSeccionState extends State<_LigasSeccion> {
   late final ScrollController _ctrl;
 
-  double _offsetInicial(int indice) => indice > 2 ? (indice - 2) * 120.0 : 0;
+  double _offsetInicial(int indice) => indice > 2 ? (indice - 2) * 112.0 : 0;
 
   @override
   void initState() {
@@ -677,55 +670,110 @@ class _LigasSeccionState extends State<_LigasSeccion> {
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 82,
+          height: 104,
           child: ListView.builder(
             controller: _ctrl,
             scrollDirection: Axis.horizontal,
-            itemExtent: 120,
+            itemExtent: 112,
             itemCount: ligas.length,
             itemBuilder: (context, i) {
               final liga = ligas[i];
               final esActual = i == widget.idxLiga;
+              final alcanzada = i <= widget.idxLiga;
               final color = _PosicionLiga._colorLiga(liga);
-              final fondoMedalla = liga == 'Bronce'
-                  ? const Color(0xFFFF5B7A)
-                  : (esOscuro(context)
-                        ? color.withValues(alpha: 0.24)
-                        : Color.lerp(Colors.white, color, 0.28)!);
-              return Column(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: fondoMedalla,
-                      shape: BoxShape.circle,
-                      border: esActual
-                          ? Border.all(color: const Color(0xFF064E3B), width: 4)
-                          : null,
-                    ),
-                    child: Icon(
-                      Icons.military_tech_outlined,
-                      size: 28,
-                      color: esActual
-                          ? const Color(0xFF064E3B)
-                          : (esOscuro(context)
-                                ? Colors.white54
-                                : const Color(0xFFA8B5AE)),
+              final fondoMedalla = Color.lerp(
+                esOscuro(context) ? AppColors.superficieOscura : Colors.white,
+                color,
+                alcanzada ? 0.2 : 0.1,
+              )!;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  decoration: BoxDecoration(
+                    color: esActual
+                        ? color.withValues(alpha: esOscuro(context) ? 0.2 : 0.1)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: esActual ? color : Colors.transparent,
+                      width: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    liga,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: textoTema(context),
-                    ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: esActual ? 58 : 52,
+                            height: esActual ? 58 : 52,
+                            decoration: BoxDecoration(
+                              color: fondoMedalla,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: color.withValues(
+                                  alpha: alcanzada ? 0.68 : 0.35,
+                                ),
+                                width: esActual ? 2.5 : 1,
+                              ),
+                              boxShadow: [
+                                if (esActual)
+                                  BoxShadow(
+                                    color: color.withValues(alpha: 0.25),
+                                    offset: const Offset(0, 4),
+                                    blurRadius: 0,
+                                  ),
+                              ],
+                            ),
+                            child: Icon(
+                              lucide.LucideIcons.medal,
+                              size: esActual ? 32 : 29,
+                              color: color.withValues(
+                                alpha: alcanzada ? 1 : 0.48,
+                              ),
+                            ),
+                          ),
+                          if (!alcanzada)
+                            Positioned(
+                              right: -2,
+                              bottom: -1,
+                              child: Container(
+                                width: 19,
+                                height: 19,
+                                decoration: BoxDecoration(
+                                  color: superficieTema(context),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: color.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Icon(
+                                  lucide.LucideIcons.lockKeyhole,
+                                  size: 11,
+                                  color: color.withValues(alpha: 0.65),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        liga,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: alcanzada
+                              ? textoTema(context)
+                              : textoSuaveTema(context),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               );
             },
           ),
@@ -844,8 +892,7 @@ class _LigaRow extends StatelessWidget {
 // PODIO TOP 3
 // ---------------------------------------------------------------------------
 
-/// Podio de los 3 primeros estilo referencia: barras 130/90/70 en
-/// amarillo/azul/plata con el puesto dentro (28 w900 blanco) y 🏆 sobre el 1.º.
+/// Podio familiar: segundo, primer y tercer puesto, con avatar y puntos.
 class _Podio extends StatelessWidget {
   final List<(User, int, int)> top3;
 
@@ -854,26 +901,28 @@ class _Podio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Orden visual clásico: 2.º, 1.º, 3.º.
-    final orden = <((User, int, int), int, double, Color)>[
-      (top3[1], 2, 90.0, AppColors.azul),
-      (top3[0], 1, 130.0, AppColors.amarillo),
-      (top3[2], 3, 70.0, const Color(0xFFF56A86)),
+    final orden = <((User, int, int)?, int, double, Color)>[
+      (top3.length > 1 ? top3[1] : null, 2, 120.0, AppColors.azul),
+      (top3.first, 1, 180.0, AppColors.amarillo),
+      (top3.length > 2 ? top3[2] : null, 3, 100.0, const Color(0xFFF56A86)),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: SizedBox(
-        height: 260,
+        height: 332,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (var i = 0; i < orden.length; i++) ...[
               Expanded(
-                child: _PodioPuesto(
-                  item: orden[i].$1,
-                  lugar: orden[i].$2,
-                  alto: orden[i].$3,
-                  color: orden[i].$4,
-                ),
+                child: orden[i].$1 == null
+                    ? const SizedBox.shrink()
+                    : _PodioPuesto(
+                        item: orden[i].$1!,
+                        lugar: orden[i].$2,
+                        alto: orden[i].$3,
+                        color: orden[i].$4,
+                      ),
               ),
               if (i < orden.length - 1) const SizedBox(width: 8),
             ],
@@ -902,12 +951,31 @@ class _PodioPuesto extends StatelessWidget {
     final (user, puntos, perdidos) = item;
     final neto = puntos - perdidos;
     final esCampeon = lugar == 1;
+    final sombraPuesto = Color.lerp(color, Colors.black, 0.14)!;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (esCampeon) const Text('🏆', style: TextStyle(fontSize: 28)),
-        UserAvatar(user: user, radius: esCampeon ? 30 : 24),
+        if (esCampeon) ...[
+          const _CrownIcon(size: 32),
+          const SizedBox(height: 2),
+        ],
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: superficieTema(context),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0xFFD5E5DC),
+                offset: Offset(0, 4),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: UserAvatar(user: user, radius: esCampeon ? 32 : 24),
+        ),
         const SizedBox(height: 4),
         Text(
           user.nombre,
@@ -929,14 +997,31 @@ class _PodioPuesto extends StatelessWidget {
           builder: (context, animatedHeight, child) => Container(
             height: animatedHeight,
             width: double.infinity,
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(12),
               ),
             ),
-            child: animatedHeight < 28 ? const SizedBox.shrink() : child,
+            child: animatedHeight < 28
+                ? const SizedBox.shrink()
+                : Stack(
+                    children: [
+                      Positioned(
+                        top: 12,
+                        left: 0,
+                        right: 0,
+                        child: Center(child: child!),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 6,
+                        child: ColoredBox(color: sombraPuesto),
+                      ),
+                    ],
+                  ),
           ),
           child: Text(
             '$lugar',
@@ -950,6 +1035,53 @@ class _PodioPuesto extends StatelessWidget {
       ],
     );
   }
+}
+
+class _CrownIcon extends StatelessWidget {
+  final double size;
+
+  const _CrownIcon({required this.size});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size * 0.78,
+    child: const CustomPaint(painter: _CrownPainter()),
+  );
+}
+
+class _CrownPainter extends CustomPainter {
+  const _CrownPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final corona = Path()
+      ..moveTo(size.width * 0.12, size.height * 0.19)
+      ..lineTo(size.width * 0.34, size.height * 0.43)
+      ..lineTo(size.width * 0.5, size.height * 0.04)
+      ..lineTo(size.width * 0.67, size.height * 0.43)
+      ..lineTo(size.width * 0.9, size.height * 0.19)
+      ..lineTo(size.width * 0.82, size.height * 0.76)
+      ..lineTo(size.width * 0.18, size.height * 0.76)
+      ..close();
+    final oro = Paint()..color = const Color(0xFFFFC400);
+    canvas.drawPath(corona, oro);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          size.width * 0.19,
+          size.height * 0.79,
+          size.width * 0.81,
+          size.height * 0.92,
+        ),
+        Radius.circular(size.height * 0.04),
+      ),
+      oro,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrownPainter oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------------------
@@ -972,43 +1104,43 @@ class _RankRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final neto = puntos - perdidos;
-    final colorPuesto = switch (posicion) {
-      1 => const Color(0xFFFFC928),
-      2 => const Color(0xFFE4F0EC),
-      3 => const Color(0xFFF56A86),
-      _ => const Color(0xFFEAF3EE),
-    };
-    return CardBox(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: superficieTema(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: esOscuro(context)
+              ? AppColors.grisMedio.withValues(alpha: 0.35)
+              : const Color(0xFFD4E7DC),
+          width: 1.5,
+        ),
+        boxShadow: esOscuro(context)
+            ? const []
+            : const [BoxShadow(color: Color(0xFFD5E5DC), offset: Offset(0, 5))],
+      ),
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colorPuesto,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$posicion',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: posicion == 1 || posicion == 3
-                    ? const Color(0xFF173B33)
-                    : textoTema(context),
-              ),
+          Text(
+            '$posicion',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF49675E),
             ),
           ),
-          const SizedBox(width: 12),
-          UserAvatar(user: user, radius: 18),
-          const SizedBox(width: 12),
+          const SizedBox(width: 18),
+          UserAvatar(user: user, radius: 22),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               user.nombre,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+                color: Color(0xFF173B33),
+              ),
             ),
           ),
           Column(
@@ -1018,7 +1150,7 @@ class _RankRow extends StatelessWidget {
                 '$neto XP',
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
-                  fontSize: 14,
+                  fontSize: 16,
                   color: AppColors.verde,
                 ),
               ),
@@ -1065,12 +1197,10 @@ class _RecordsSeccion extends StatelessWidget {
   const _RecordsSeccion({required this.records});
 
   static IconData _icono(IconData icon) {
-    if (icon == Icons.local_fire_department) {
-      return Icons.local_fire_department_outlined;
-    }
-    if (icon == Icons.bolt) return Icons.bolt_outlined;
-    if (icon == Icons.check_circle) return Icons.check_circle_outline_rounded;
-    return Icons.emoji_events_outlined;
+    if (icon == lucide.LucideIcons.flame) return lucide.LucideIcons.flame;
+    if (icon == lucide.LucideIcons.zap) return lucide.LucideIcons.zap;
+    if (icon == lucide.LucideIcons.check) return lucide.LucideIcons.check;
+    return lucide.LucideIcons.trophy;
   }
 
   @override
@@ -1398,10 +1528,10 @@ class _FamaTabState extends State<_FamaTab> {
                 onPressed: _gestionarInsignias,
                 tooltip: 'Gestionar insignias y logros',
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.tune_rounded, size: 22),
+                icon: const Icon(lucide.LucideIcons.settings, size: 22),
               ),
             const Icon(
-              Icons.emoji_events_outlined,
+              lucide.LucideIcons.trophy,
               color: AppColors.amarilloOscuro,
               size: 27,
             ),
@@ -1440,22 +1570,32 @@ class _FamaTabState extends State<_FamaTab> {
             ),
           )
         else
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.65,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            children: [
-              for (final d in _insignias)
-                InsigniaTarjeta(
-                  icono: d.$1.icono,
-                  nombre: d.$1.nombre,
-                  lograda: d.$4,
-                  size: 60,
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columnas = constraints.maxWidth >= 520 ? 3 : 2;
+              final anchoTarjeta =
+                  (constraints.maxWidth - (columnas - 1) * 8) / columnas;
+              final proporcion = (anchoTarjeta / 122)
+                  .clamp(0.95, 1.7)
+                  .toDouble();
+              return GridView.count(
+                crossAxisCount: columnas,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                childAspectRatio: proporcion,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                children: [
+                  for (final d in _insignias)
+                    InsigniaTarjeta(
+                      icono: d.$1.icono,
+                      nombre: d.$1.nombre,
+                      lograda: d.$4,
+                      size: 60,
+                    ),
+                ],
+              );
+            },
           ),
         const SizedBox(height: 18),
         // ---- Logros en camino (metas editables por el admin) ----
@@ -1621,7 +1761,7 @@ class _GestionarInsigniasState extends State<_GestionarInsignias> {
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
           child: Row(
             children: [
-              const Icon(Icons.emoji_events_outlined, size: 20),
+              const Icon(lucide.LucideIcons.trophy, size: 20),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -1630,7 +1770,7 @@ class _GestionarInsigniasState extends State<_GestionarInsignias> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(lucide.LucideIcons.x),
                 tooltip: 'Cerrar',
                 onPressed: () => Navigator.pop(context),
               ),
@@ -1650,11 +1790,8 @@ class _GestionarInsigniasState extends State<_GestionarInsignias> {
                         index: _pestana,
                         onChanged: (i) => setState(() => _pestana = i),
                         items: const [
-                          (
-                            icon: Icons.emoji_events_outlined,
-                            label: 'Insignias',
-                          ),
-                          (icon: Icons.flag_outlined, label: 'Logros'),
+                          (icon: lucide.LucideIcons.trophy, label: 'Insignias'),
+                          (icon: lucide.LucideIcons.flag, label: 'Logros'),
                         ],
                       ),
                       Padding(
@@ -1688,7 +1825,7 @@ class _GestionarInsigniasState extends State<_GestionarInsignias> {
             width: double.infinity,
             child: DuoButton(
               label: _pestana == 0 ? 'Nueva insignia' : 'Nuevo logro',
-              icon: Icons.add,
+              icon: lucide.LucideIcons.plus,
               onPressed: _nueva,
             ),
           ),
@@ -1746,11 +1883,11 @@ class _InsigniaCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.edit, color: AppColors.azul),
+            icon: const Icon(lucide.LucideIcons.pencil, color: AppColors.azul),
             onPressed: () => _editar(context),
           ),
           IconButton(
-            icon: const Icon(Icons.delete, color: AppColors.rojo),
+            icon: const Icon(lucide.LucideIcons.trash2, color: AppColors.rojo),
             onPressed: () => _eliminar(context),
           ),
         ],
@@ -1837,7 +1974,7 @@ class _InsigniaFormDialogState extends State<_InsigniaFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return HqFormDialog(
       title: Text(
         widget.inicial == null ? 'Nueva insignia' : 'Editar insignia',
       ),
@@ -2013,11 +2150,11 @@ class _LogroCard extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.edit, color: AppColors.azul),
+            icon: const Icon(lucide.LucideIcons.pencil, color: AppColors.azul),
             onPressed: () => _editar(context),
           ),
           IconButton(
-            icon: const Icon(Icons.delete, color: AppColors.rojo),
+            icon: const Icon(lucide.LucideIcons.trash2, color: AppColors.rojo),
             onPressed: () => _eliminar(context),
           ),
         ],
@@ -2099,7 +2236,7 @@ class _LogroFormDialogState extends State<_LogroFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return HqFormDialog(
       title: Text(widget.inicial == null ? 'Nuevo logro' : 'Editar logro'),
       content: Form(
         key: _formKey,

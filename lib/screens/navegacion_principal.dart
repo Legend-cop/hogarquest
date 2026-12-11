@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_500.dart' as lucide500;
 import 'package:provider/provider.dart';
 
 import '../models/user.dart';
@@ -345,49 +346,49 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     final destinations = esAdmin
         ? const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(lucide500.LucideIcons500.home, size: 20),
               label: 'Inicio',
             ),
             NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
+              icon: Icon(lucide500.LucideIcons500.calendarDays, size: 20),
               label: 'Tareas',
             ),
             NavigationDestination(
-              icon: Icon(Icons.emoji_events_outlined),
+              icon: Icon(lucide500.LucideIcons500.trophy, size: 20),
               label: 'Ranking',
             ),
             NavigationDestination(
-              icon: Icon(Icons.card_giftcard),
+              icon: Icon(lucide500.LucideIcons500.gift, size: 20),
               label: 'Premios',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
+              icon: Icon(lucide500.LucideIcons500.userRound, size: 20),
               label: 'Perfil',
             ),
           ]
         : const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(lucide500.LucideIcons500.home, size: 20),
               label: 'Inicio',
             ),
             NavigationDestination(
-              icon: Icon(Icons.check_rounded),
+              icon: Icon(lucide500.LucideIcons500.calendarDays, size: 20),
               label: 'Tareas',
             ),
             NavigationDestination(
-              icon: Icon(Icons.flag_outlined),
+              icon: Icon(lucide500.LucideIcons500.flag, size: 20),
               label: 'Retos',
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
+              icon: Icon(lucide500.LucideIcons500.trophy, size: 20),
               label: 'Ranking',
             ),
             NavigationDestination(
-              icon: Icon(Icons.card_giftcard_outlined),
+              icon: Icon(lucide500.LucideIcons500.gift, size: 20),
               label: 'Premios',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
+              icon: Icon(lucide500.LucideIcons500.userRound, size: 20),
               label: 'Perfil',
             ),
           ];
@@ -467,8 +468,6 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     if (esAdmin) return shell;
     return Theme(
       data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: 'Outfit'),
-        primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'Outfit'),
         extensions: [
           ...theme.extensions.values.where(
             (extension) => extension is! HqTypographyTheme,
@@ -495,7 +494,6 @@ class _HqBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final esInfantil = esInterfazInfantil(context);
     final selectedColor = isDark ? Colors.white : AppColors.verdeProfundo;
     final idleColor = isDark ? Colors.white70 : AppColors.grisMedio;
 
@@ -528,9 +526,7 @@ class _HqBottomNavigationBar extends StatelessWidget {
                           boxShadow: selected
                               ? [
                                   BoxShadow(
-                                    color: AppColors.verdeProfundo.withValues(
-                                      alpha: 0.22,
-                                    ),
+                                    color: AppColors.verdeOscuro,
                                     offset: const Offset(0, 3),
                                   ),
                                 ]
@@ -542,7 +538,7 @@ class _HqBottomNavigationBar extends StatelessWidget {
                             IconTheme(
                               data: IconThemeData(
                                 color: selected ? selectedColor : idleColor,
-                                size: 24,
+                                size: 20,
                               ),
                               child: selected
                                   ? (destination.selectedIcon ??
@@ -557,9 +553,11 @@ class _HqBottomNavigationBar extends StatelessWidget {
                               style: TextStyle(
                                 color: selected ? selectedColor : idleColor,
                                 fontSize: 10,
-                                fontWeight: selected || esInfantil
-                                    ? FontWeight.w900
-                                    : FontWeight.w700,
+                                fontWeight: FontWeight.w900,
+                                fontFamily: Theme.of(
+                                  context,
+                                ).textTheme.labelSmall?.fontFamily,
+                                letterSpacing: 0,
                               ),
                             ),
                           ],

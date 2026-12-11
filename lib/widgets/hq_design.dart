@@ -22,7 +22,15 @@ class PageTitle extends StatelessWidget {
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            height: 1.33,
+            letterSpacing: 0,
+          ),
+        ),
         if (subtitle != null)
           Text(
             subtitle!,
@@ -249,16 +257,21 @@ class PillSegment extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(items[i].icon, size: 16),
-                          const SizedBox(width: 6),
+                          Icon(items[i].icon, size: 20),
+                          const SizedBox(width: 8),
                           Flexible(
                             child: Text(
                               items[i].label,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: Theme.of(
+                                  context,
+                                ).textTheme.labelLarge?.fontFamily,
+                                letterSpacing: 0,
                               ),
                             ),
                           ),
@@ -283,6 +296,7 @@ class ReferenciaTitulo extends StatelessWidget {
 
   /// Ícono 3D infantil opcional junto al título.
   final Icono3DTipo? icono;
+  final IconData? leadingIcon;
 
   const ReferenciaTitulo(
     this.eyebrow,
@@ -290,6 +304,7 @@ class ReferenciaTitulo extends StatelessWidget {
     super.key,
     this.actions = const [],
     this.icono,
+    this.leadingIcon,
   });
 
   @override
@@ -299,30 +314,37 @@ class ReferenciaTitulo extends StatelessWidget {
       children: [
         Text(
           eyebrow,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
             color: AppColors.verde,
-            letterSpacing: 1.1,
+            fontFamily: Theme.of(context).textTheme.titleSmall?.fontFamily,
+            letterSpacing: 0,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           title,
           style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
             color: textoTema(context),
+            fontFamily: Theme.of(context).textTheme.titleLarge?.fontFamily,
+            height: 1.33,
+            letterSpacing: 0,
           ),
         ),
       ],
     );
-    final conIcono = icono == null
+    final conIcono = leadingIcon == null && icono == null
         ? column
         : Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icono3D(tipo: icono!, size: 38),
+              if (leadingIcon != null)
+                Icon(leadingIcon, size: 38, color: AppColors.amarillo)
+              else
+                Icono3D(tipo: icono!, size: 38),
               const SizedBox(width: 10),
               Expanded(child: column),
             ],
@@ -473,6 +495,44 @@ class DialogActions extends StatelessWidget {
           CancelarButton(onPressed: onCancel, label: cancelLabel),
         ],
       ),
+    );
+  }
+}
+
+class HqFormDialog extends StatelessWidget {
+  final Widget title;
+  final Widget content;
+  final List<Widget> actions;
+
+  const HqFormDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      backgroundColor: esOscuro(context)
+          ? AppColors.superficieOscura
+          : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titlePadding: const EdgeInsets.fromLTRB(26, 22, 26, 12),
+      contentPadding: const EdgeInsets.fromLTRB(26, 0, 26, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(26, 0, 26, 20),
+      title: DefaultTextStyle.merge(
+        style: TextStyle(
+          color: textoTema(context),
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+        ),
+        child: title,
+      ),
+      content: content,
+      actions: actions,
     );
   }
 }

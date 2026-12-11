@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
@@ -1826,7 +1827,6 @@ class _AdminTareaFila extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esOscuroActual = esOscuro(context);
-    final colorCategoria = Color(CategoriaTarea.colorDe(tarea.categoria));
     final colorDificultad = switch (tarea.dificultad) {
       'facil' => AppColors.verde,
       'media' => AppColors.amarilloOscuro,
@@ -1847,29 +1847,33 @@ class _AdminTareaFila extends StatelessWidget {
     };
     final tienePendientes = aprobaciones.isNotEmpty;
     final iconoTarea = switch (tarea.icono3d) {
-      Icono3DTipo.olla => Icons.soup_kitchen_rounded,
-      Icono3DTipo.escoba ||
-      Icono3DTipo.trapeo => Icons.cleaning_services_rounded,
-      Icono3DTipo.esponja || Icono3DTipo.platos => Icons.dining_rounded,
-      Icono3DTipo.lavadora => Icons.local_laundry_service_rounded,
-      Icono3DTipo.peinadora => Icons.content_cut_rounded,
-      Icono3DTipo.computadora => Icons.computer_rounded,
-      Icono3DTipo.planta => Icons.local_florist_rounded,
-      Icono3DTipo.basura => Icons.delete_outline_rounded,
-      Icono3DTipo.mochila || Icono3DTipo.birrete => Icons.school_rounded,
-      Icono3DTipo.balon => Icons.sports_soccer_rounded,
-      Icono3DTipo.llave => Icons.key_rounded,
-      Icono3DTipo.apreton => Icons.handshake_outlined,
-      Icono3DTipo.checklist || Icono3DTipo.check => Icons.checklist_rounded,
-      Icono3DTipo.libro => Icons.auto_stories_rounded,
-      Icono3DTipo.corazon => Icons.favorite_border_rounded,
-      Icono3DTipo.etiqueta => Icons.label_outline_rounded,
-      Icono3DTipo.persona => Icons.person_outline_rounded,
-      Icono3DTipo.regalo => Icons.card_giftcard_rounded,
-      Icono3DTipo.bandera => Icons.flag_outlined,
-      Icono3DTipo.reloj => Icons.schedule_rounded,
-      Icono3DTipo.estrella || Icono3DTipo.casita => Icons.auto_awesome_rounded,
+      Icono3DTipo.olla => lucide.LucideIcons.chefHat,
+      Icono3DTipo.escoba || Icono3DTipo.trapeo => lucide.LucideIcons.brush,
+      Icono3DTipo.esponja => lucide.LucideIcons.bubbles,
+      Icono3DTipo.platos => lucide.LucideIcons.utensils,
+      Icono3DTipo.lavadora => lucide.LucideIcons.washingMachine,
+      Icono3DTipo.peinadora => lucide.LucideIcons.scissors,
+      Icono3DTipo.computadora => lucide.LucideIcons.laptop,
+      Icono3DTipo.planta => lucide.LucideIcons.sprout,
+      Icono3DTipo.basura => lucide.LucideIcons.trash2,
+      Icono3DTipo.mochila => lucide.LucideIcons.shoppingBag,
+      Icono3DTipo.birrete => lucide.LucideIcons.graduationCap,
+      Icono3DTipo.balon => lucide.LucideIcons.volleyball,
+      Icono3DTipo.llave => lucide.LucideIcons.keyRound,
+      Icono3DTipo.apreton => lucide.LucideIcons.handshake,
+      Icono3DTipo.checklist ||
+      Icono3DTipo.check => lucide.LucideIcons.listChecks,
+      Icono3DTipo.libro => lucide.LucideIcons.bookOpen,
+      Icono3DTipo.corazon => lucide.LucideIcons.heart,
+      Icono3DTipo.etiqueta => lucide.LucideIcons.tag,
+      Icono3DTipo.persona => lucide.LucideIcons.userRound,
+      Icono3DTipo.regalo => lucide.LucideIcons.gift,
+      Icono3DTipo.bandera => lucide.LucideIcons.flag,
+      Icono3DTipo.reloj => lucide.LucideIcons.clock3,
+      Icono3DTipo.estrella => lucide.LucideIcons.star,
+      Icono3DTipo.casita => lucide.LucideIcons.home,
     };
+    final colorIcono = _colorDeTipoIcono(tarea.icono3d);
 
     return Container(
       width: double.infinity,
@@ -1898,18 +1902,10 @@ class _AdminTareaFila extends StatelessWidget {
             height: 58,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: esOscuroActual
-                  ? colorCategoria.withValues(alpha: 0.16)
-                  : const Color(0xFFE5F3ED),
+              color: colorIcono.withValues(alpha: esOscuroActual ? 0.16 : 0.12),
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(
-              iconoTarea,
-              size: 31,
-              color: esOscuroActual
-                  ? const Color(0xFF9FE4C2)
-                  : const Color(0xFF174B3E),
-            ),
+            child: Icon(iconoTarea, size: 31, color: colorIcono),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2862,7 +2858,7 @@ class _CatalogoFormDialogState extends State<_CatalogoFormDialog> {
       icono: _icono,
     );
     final previewColor = _colorDeEntradaCatalogo(preview);
-    return AlertDialog(
+    return HqFormDialog(
       title: Text(widget.inicial == null ? 'Nueva entrada' : 'Editar entrada'),
       // Con el teclado abierto `AlertDialog` acota la altura del contenido
       // sin scroll propio (solo un Flexible): sin este SingleChildScrollView
@@ -4064,6 +4060,7 @@ class _MiniTaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorIcono = Color(CategoriaTarea.colorDe(task.categoria));
 
     final Widget trailing;
     if (assignment.completada) {
@@ -4143,21 +4140,17 @@ class _MiniTaskCard extends StatelessWidget {
                 height: 60,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: amarilloFondoTema(context),
+                  color: colorIcono.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x33F5C542),
-                      offset: Offset(0, 4),
+                      color: colorIcono.withValues(alpha: 0.22),
+                      offset: const Offset(0, 4),
                       blurRadius: 0,
                     ),
                   ],
                 ),
-                child: Icon(
-                  _iconoTarea(task),
-                  color: AppColors.verdeProfundo,
-                  size: 32,
-                ),
+                child: Icon(_iconoTarea(task), color: colorIcono, size: 32),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -4397,12 +4390,18 @@ class _HistorialCard extends StatelessWidget {
             height: 56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: verdeFondoTema(context),
+              color: completada
+                  ? Color(
+                      CategoriaTarea.colorDe(task.categoria),
+                    ).withValues(alpha: 0.13)
+                  : verdeFondoTema(context),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
               completada ? _MiniTaskCard._iconoTarea(task) : Icons.schedule,
-              color: AppColors.verdeProfundo,
+              color: completada
+                  ? Color(CategoriaTarea.colorDe(task.categoria))
+                  : AppColors.verdeProfundo,
               size: 30,
             ),
           ),
@@ -4550,8 +4549,8 @@ class _TaskFormDialogState extends State<_TaskFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Nueva tarea'),
+    return HqFormDialog(
+      title: Text(widget.initialData == null ? 'Nueva tarea' : 'Editar tarea'),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,

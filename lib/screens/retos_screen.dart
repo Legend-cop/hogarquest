@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart' as lucide;
 import 'package:provider/provider.dart';
 
 import '../models/reto.dart';
@@ -121,7 +122,11 @@ class _RetosScreenState extends State<RetosScreen> {
                   'RETOS FAMILIARES',
                   'Mis retos',
                   actions: const [
-                    Icon(Icons.flag_outlined, color: AppColors.verde, size: 34),
+                    Icon(
+                      lucide.LucideIcons.flag,
+                      color: AppColors.verde,
+                      size: 34,
+                    ),
                   ],
                 ),
               if (esAdmin) ...[
@@ -146,7 +151,7 @@ class _RetosScreenState extends State<RetosScreen> {
                 if (esAdmin)
                   DuoButton(
                     label: 'Agregar otro reto',
-                    icon: Icons.add_circle_outline,
+                    icon: lucide.LucideIcons.plus,
                     onPressed: () => _abrirRetoDialog(context),
                   ),
               ],
@@ -245,7 +250,7 @@ class _RetosAdminInlineState extends State<RetosAdminInline> {
               const SizedBox(height: 8),
               DuoButton(
                 label: 'Agregar otro reto',
-                icon: Icons.add_circle_outline,
+                icon: lucide.LucideIcons.plus,
                 onPressed: _nuevoReto,
               ),
             ],
@@ -381,7 +386,38 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
   @override
   Widget build(BuildContext context) {
     final editando = widget.inicial != null;
-    return AlertDialog(
+    ChoiceChip modoChip({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      Color selectedColor = const Color(0xFFD8F0E2),
+      Color activeColor = AppColors.verdeOscuro,
+    }) {
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: true,
+        checkmarkColor: activeColor,
+        selectedColor: selectedColor,
+        backgroundColor: esOscuro(context)
+            ? AppColors.superficieOscura
+            : const Color(0xFFEEF7F1),
+        side: BorderSide(
+          color: selected
+              ? activeColor.withValues(alpha: 0.3)
+              : AppColors.linea,
+        ),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        labelStyle: TextStyle(
+          color: selected ? activeColor : AppColors.verdeOscuro,
+          fontWeight: FontWeight.w800,
+        ),
+        onSelected: (_) => onTap(),
+      );
+    }
+
+    return HqFormDialog(
       title: Text(
         editando ? 'Editar reto de la semana' : 'Nuevo reto de la semana',
       ),
@@ -396,7 +432,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                 hintText: 'Ej: Todos ordenan su cuarto',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             TextField(
               controller: _descripcion,
               maxLines: 2,
@@ -406,7 +442,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     'Ej: cada integrante ordena su cuarto 3 veces en la semana',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _categoria,
               decoration: const InputDecoration(labelText: 'Categoría'),
@@ -417,7 +453,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                   .toList(),
               onChanged: (v) => setState(() => _categoria = v ?? 'otro'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             TextField(
               controller: _puntos,
               keyboardType: TextInputType.number,
@@ -425,12 +461,13 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                 labelText: 'Puntos bonus por integrante',
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
+            const SizedBox(height: 16),
+            const Text(
               'Modo del reto',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             if (editando && !_editableModo)
               Text(
                 _modo == Reto.modoLluvia
@@ -445,48 +482,37 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                 ),
               )
             else ...[
-              SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Normal'),
-                      selected: _modo == Reto.modoNormal,
-                      onSelected: (_) =>
-                          setState(() => _modo = Reto.modoNormal),
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: const Text('🌪 Lluvia'),
-                      selected: _modo == Reto.modoLluvia,
-                      onSelected: (_) {
-                        setState(() {
-                          _modo = Reto.modoLluvia;
-                          _diaLluvia ??= AppProvider.sortearDiaLluvia();
-                          // Ventana por defecto sobre el día sorteado.
-                          final d = _diaLluvia!;
-                          _ventanaInicio ??= DateTime(
-                            d.year,
-                            d.month,
-                            d.day,
-                            16,
-                          );
-                          _ventanaFin ??= DateTime(d.year, d.month, d.day, 18);
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: const Text('🔥 Frenesí'),
-                      selected: _modo == Reto.modoFrenesi,
-                      onSelected: (_) =>
-                          setState(() => _modo = Reto.modoFrenesi),
-                    ),
-                  ],
-                ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  modoChip(
+                    label: 'Normal',
+                    selected: _modo == Reto.modoNormal,
+                    onTap: () => setState(() => _modo = Reto.modoNormal),
+                  ),
+                  modoChip(
+                    label: '🌪 Lluvia',
+                    selected: _modo == Reto.modoLluvia,
+                    onTap: () {
+                      setState(() {
+                        _modo = Reto.modoLluvia;
+                        _diaLluvia ??= AppProvider.sortearDiaLluvia();
+                        final d = _diaLluvia!;
+                        _ventanaInicio ??= DateTime(d.year, d.month, d.day, 16);
+                        _ventanaFin ??= DateTime(d.year, d.month, d.day, 18);
+                      });
+                    },
+                  ),
+                  modoChip(
+                    label: '🔥 Frenesí',
+                    selected: _modo == Reto.modoFrenesi,
+                    onTap: () => setState(() => _modo = Reto.modoFrenesi),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 _modo == Reto.modoLluvia
                     ? 'Día aleatorio de la semana: el primero en cumplirlo ese día gana al instante.'
@@ -498,6 +524,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                   height: 1.35,
                   color: textoSuaveTema(context),
                 ),
+                textAlign: TextAlign.center,
               ),
             ],
             if (_modo == Reto.modoLluvia) ...[
@@ -513,7 +540,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.casino_rounded,
+                          lucide.LucideIcons.dice5,
                           size: 20,
                           color: AppColors.azul,
                         ),
@@ -554,7 +581,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.play_arrow_rounded,
+                          lucide.LucideIcons.play,
                           size: 18,
                           color: AppColors.azul,
                         ),
@@ -577,7 +604,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.stop_rounded,
+                          lucide.LucideIcons.square,
                           size: 18,
                           color: AppColors.rojo,
                         ),
@@ -628,7 +655,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.play_arrow_rounded,
+                          lucide.LucideIcons.play,
                           size: 18,
                           color: AppColors.coral,
                         ),
@@ -651,7 +678,7 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
                     Row(
                       children: [
                         const Icon(
-                          Icons.stop_rounded,
+                          lucide.LucideIcons.square,
                           size: 18,
                           color: AppColors.rojo,
                         ),
@@ -677,26 +704,23 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
               const SizedBox(height: 10),
               const Text(
                 'Multiplicador de puntos',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final m in const [2, 3, 4, 5])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text('x$m'),
-                          selected: _multiplicador == m,
-                          selectedColor: AppColors.coralFondo,
-                          onSelected: (_) => setState(() => _multiplicador = m),
-                        ),
-                      ),
-                  ],
-                ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  for (final m in const [2, 3, 4, 5])
+                    modoChip(
+                      label: 'x$m',
+                      selected: _multiplicador == m,
+                      selectedColor: AppColors.coralFondo,
+                      activeColor: AppColors.coralOscuro,
+                      onTap: () => setState(() => _multiplicador = m),
+                    ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(
@@ -712,7 +736,8 @@ class _NuevoRetoDialogState extends State<_NuevoRetoDialog> {
               const SizedBox(height: 12),
               const Text(
                 'Vencimiento (opcional)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               _FechaFinPicker(
@@ -843,7 +868,9 @@ class _FechaFinPicker extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            f == null ? Icons.schedule : Icons.event_available,
+            f == null
+                ? lucide.LucideIcons.clock3
+                : lucide.LucideIcons.calendarCheck,
             size: 20,
             color: f == null ? AppColors.grisMedio : AppColors.verdeOscuro,
           ),
@@ -865,7 +892,7 @@ class _FechaFinPicker extends StatelessWidget {
           ),
           if (f != null)
             IconButton(
-              icon: const Icon(Icons.close, size: 18),
+              icon: const Icon(lucide.LucideIcons.x, size: 18),
               tooltip: 'Quitar fecha límite',
               onPressed: () => onChanged(null),
             ),
@@ -1001,7 +1028,7 @@ class _SinRetoCard extends StatelessWidget {
           const SizedBox(height: 16),
           DuoButton(
             label: 'Crear reto',
-            icon: Icons.add_circle_outline,
+            icon: lucide.LucideIcons.plus,
             onPressed: () => showDialog(
               context: context,
               builder: (_) => const _NuevoRetoDialog(),
@@ -1136,20 +1163,20 @@ class _RetoCabecera extends StatelessWidget {
         titulo.contains('relámp') ||
             titulo.contains('relamp') ||
             titulo.contains('torment')
-        ? Icons.bolt_rounded
+        ? lucide.LucideIcons.zap
         : titulo.contains('cocin')
-        ? Icons.auto_awesome_rounded
+        ? lucide.LucideIcons.sparkles
         : titulo.contains('semana') || titulo.contains('excusa')
-        ? Icons.emoji_events_rounded
+        ? lucide.LucideIcons.trophy
         : titulo.contains('limpieza') || titulo.contains('orden')
-        ? Icons.cleaning_services_rounded
+        ? lucide.LucideIcons.brush
         : titulo.contains('convivencia')
-        ? Icons.groups_rounded
+        ? lucide.LucideIcons.usersRound
         : reto.esFrenesi
-        ? Icons.bolt_rounded
+        ? lucide.LucideIcons.zap
         : reto.esLluvia
-        ? Icons.casino_rounded
-        : Icons.auto_awesome_rounded;
+        ? lucide.LucideIcons.dice5
+        : lucide.LucideIcons.sparkles;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1161,6 +1188,11 @@ class _RetoCabecera extends StatelessWidget {
                 ? AppColors.amarilloFondoOscuro
                 : const Color(0xFFFFF1B8),
             borderRadius: BorderRadius.circular(15),
+            boxShadow: esOscuro(context)
+                ? const []
+                : const [
+                    BoxShadow(color: Color(0x33F5C542), offset: Offset(0, 3)),
+                  ],
           ),
           child: Icon(
             icono,
@@ -1213,8 +1245,8 @@ class _RetoCabecera extends StatelessWidget {
                     children: [
                       Icon(
                         reto.esLluvia
-                            ? Icons.casino_rounded
-                            : Icons.local_fire_department,
+                            ? lucide.LucideIcons.dice5
+                            : lucide.LucideIcons.flame,
                         size: 12,
                         color: textoTema(context),
                       ),
@@ -1340,11 +1372,7 @@ class _ProgresoReto extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(
-                Icons.local_fire_department,
-                size: 14,
-                color: AppColors.coral,
-              ),
+              Icon(lucide.LucideIcons.flame, size: 14, color: AppColors.coral),
               const SizedBox(width: 4),
               Text(
                 'Robos: ${reto.robados.length}',
@@ -1362,7 +1390,7 @@ class _ProgresoReto extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.casino_rounded,
+                lucide.LucideIcons.dice5,
                 size: 14,
                 color: textoSuaveTema(context),
               ),
@@ -1385,7 +1413,7 @@ class _ProgresoReto extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.timer_outlined,
+                lucide.LucideIcons.timer,
                 size: 14,
                 color: textoSuaveTema(context),
               ),
@@ -1405,7 +1433,11 @@ class _ProgresoReto extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.schedule, size: 14, color: textoSuaveTema(context)),
+              Icon(
+                lucide.LucideIcons.clock3,
+                size: 14,
+                color: textoSuaveTema(context),
+              ),
               const SizedBox(width: 4),
               Text(
                 'Vence el ${_formatoFecha(reto.fechaFin!)}',
@@ -1475,6 +1507,32 @@ class _ProgresoIndividual extends StatelessWidget {
   }
 }
 
+class _RetoCardSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const _RetoCardSurface({required this.child, required this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: esOscuro(context)
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x263D8C62),
+                  offset: Offset(0, 5),
+                  blurRadius: 0,
+                ),
+              ],
+      ),
+      child: DuoCard(padding: padding, child: child),
+    );
+  }
+}
+
 class _RetoCardAdmin extends StatelessWidget {
   final Reto reto;
   final int total;
@@ -1517,7 +1575,7 @@ class _RetoCardAdmin extends StatelessWidget {
     // Verde = falta para empezar la ventana; rojo = falta para cerrarla.
     final fenIni = reto.ventanaInicio;
     final sinEmpezar = fenIni != null && DateTime.now().isBefore(fenIni);
-    return DuoCard(
+    return _RetoCardSurface(
       padding: const EdgeInsets.fromLTRB(16, 16, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1613,7 +1671,7 @@ class _RetoCardAdmin extends StatelessWidget {
                     Chip(
                       visualDensity: VisualDensity.compact,
                       avatar: const Icon(
-                        Icons.local_fire_department,
+                        lucide.LucideIcons.flame,
                         size: 14,
                         color: AppColors.coral,
                       ),
@@ -1654,7 +1712,7 @@ class _RetoCardAdmin extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.local_fire_department,
+                  lucide.LucideIcons.flame,
                   size: 16,
                   color: AppColors.coral,
                 ),
@@ -1685,7 +1743,7 @@ class _RetoCardAdmin extends StatelessWidget {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle_rounded, color: AppColors.verde),
+                  Icon(lucide.LucideIcons.circleCheck, color: AppColors.verde),
                   SizedBox(width: 8),
                   Text(
                     'Premio reclamado',
@@ -1725,7 +1783,7 @@ class _RetoCardAdmin extends StatelessWidget {
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.card_giftcard_rounded, color: Colors.white),
+                      Icon(lucide.LucideIcons.gift, color: Colors.white),
                       SizedBox(width: 8),
                       Text(
                         'Reclamar premio',
@@ -1806,7 +1864,7 @@ class _RetoCardChild extends StatelessWidget {
       }
     }
 
-    return DuoCard(
+    return _RetoCardSurface(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1919,7 +1977,7 @@ class _RetoCardChild extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.water_drop_outlined,
+                  lucide.LucideIcons.droplets,
                   size: 18,
                   color: AppColors.azul,
                 ),
@@ -1948,7 +2006,7 @@ class _RetoCardChild extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.water_drop_outlined,
+                  lucide.LucideIcons.droplets,
                   size: 18,
                   color: AppColors.azul,
                 ),
@@ -1989,7 +2047,7 @@ class _RetoCardChild extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.hourglass_bottom,
+                  lucide.LucideIcons.hourglass,
                   size: 18,
                   color: AppColors.rojo,
                 ),
@@ -2009,7 +2067,7 @@ class _RetoCardChild extends StatelessWidget {
           else if (!reto.esLluvia)
             DuoButton(
               label: '¡Lo cumplí!',
-              icon: Icons.verified,
+              icon: lucide.LucideIcons.badgeCheck,
               onPressed: () => app.marcarRetoCumplido(reto),
             ),
           for (final e in reto.robados.entries) ...[
@@ -2017,7 +2075,7 @@ class _RetoCardChild extends StatelessWidget {
             Row(
               children: [
                 const Icon(
-                  Icons.local_fire_department,
+                  lucide.LucideIcons.flame,
                   size: 16,
                   color: AppColors.coral,
                 ),
@@ -2106,7 +2164,11 @@ class _MarcadoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.verified, color: AppColors.verde, size: 22),
+        const Icon(
+          lucide.LucideIcons.badgeCheck,
+          color: AppColors.verde,
+          size: 22,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -2184,7 +2246,11 @@ class _RetosPasadosState extends State<_RetosPasados> {
           CardBox(
             child: Row(
               children: [
-                Icon(Icons.flag, color: textoTema(context), size: 20),
+                Icon(
+                  lucide.LucideIcons.flag,
+                  color: textoTema(context),
+                  size: 20,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

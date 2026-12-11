@@ -2,54 +2,46 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Paleta "arcoíris pastel por sección" de HogarQuest.
-/// Cada sección tiene su color saturado (texto/iconos/botones) y su fondo
-/// pastel (tarjetas, chips y banners):
-/// - Inicio/Tareas/marca: verde #10B981 → #E8F8F0
-/// - Retos: coral #FF7A66 → #FFF1EC
-/// - Ranking: morado #8B7CF6 → #F1EEFF
-/// - Premios: dorado #F59E0B / pastel #FBBF24 → #FFF7DE
-/// - Perfil: rosa #F472B6 → #FFEEF7
-/// - Errores/destructivo: rojo #E5484D → #FFE4E6
+/// Paleta Playful Quest definida en la guía visual de HogarQuest.
 class AppColors {
   // Sección Inicio/Tareas/marca.
-  static const verde = Color(0xFF10B981);
-  static const verdeOscuro = Color(0xFF059669);
-  static const verdeFondo = Color(0xFFE8F8F0);
-  static const verdeProfundo = Color(0xFF064E3B);
+  static const verde = Color(0xFF22C55E);
+  static const verdeOscuro = Color(0xFF10883C);
+  static const verdeFondo = Color(0xFFE5F3ED);
+  static const verdeProfundo = Color(0xFF004B35);
 
   // Sección Retos.
-  static const coral = Color(0xFFFF7A66);
-  static const coralOscuro = Color(0xFFE85D44);
-  static const coralFondo = Color(0xFFFFF1EC);
+  static const coral = Color(0xFFFF637E);
+  static const coralOscuro = Color(0xFFC73756);
+  static const coralFondo = Color(0xFFFFDFF4);
 
   // Sección Ranking.
   static const morado = Color(0xFF8B7CF6);
   static const moradoClaro = Color(0xFFF1EEFF);
 
   // Sección Premios (dorado = acento; pastel = fondo de sección).
-  static const amarillo = Color(0xFFF59E0B);
-  static const amarilloOscuro = Color(0xFFD97706);
-  static const amarilloPastel = Color(0xFFFBBF24);
-  static const amarilloFondo = Color(0xFFFFF7DE);
+  static const amarillo = Color(0xFFFDC700);
+  static const amarilloOscuro = Color(0xFF3F2404);
+  static const amarilloPastel = Color(0xFFFFF0AC);
+  static const amarilloFondo = Color(0xFFFFF0AC);
 
   // Sección Perfil.
-  static const rosa = Color(0xFFF472B6);
-  static const rosaFondo = Color(0xFFFFEEF7);
+  static const rosa = Color(0xFFFF637E);
+  static const rosaFondo = Color(0xFFFFDFF4);
 
   // Errores y acciones destructivas.
-  static const rojo = Color(0xFFE5484D);
-  static const rojoOscuro = Color(0xFFB91C1C);
-  static const rojoFondo = Color(0xFFFFE4E6);
+  static const rojo = Color(0xFFE7000B);
+  static const rojoOscuro = Color(0xFFB00008);
+  static const rojoFondo = Color(0xFFFFE0E2);
 
   // Auxiliares.
-  static const azul = Color(0xFF0EA5E9);
-  static const azulOscuro = Color(0xFF0284C7);
-  static const azulFondo = Color(0xFFE0F2FE);
-  static const grisOscuro = Color(0xFF1F2937);
-  static const grisMedio = Color(0xFF6B7280);
-  static const linea = Color(0xFFE5E7EB);
-  static const fondo = Color(0xFFFCFBF7);
+  static const azul = Color(0xFF38BDF8);
+  static const azulOscuro = Color(0xFF002E45);
+  static const azulFondo = Color(0xFFC5F3FF);
+  static const grisOscuro = Color(0xFF13322A);
+  static const grisMedio = Color(0xFF49645C);
+  static const linea = Color(0xFFD6E6DA);
+  static const fondo = Color(0xFFFDFBF4);
   static const superficie = Color(0xFFFFFFFF);
   static const superficieOscura = Color(0xFF1E293B);
   static const fondoOscuro = Color(0xFF0F172A);
@@ -156,6 +148,7 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     final texto = isDark ? Colors.white : AppColors.grisOscuro;
     final suave = isDark ? Colors.white70 : AppColors.grisMedio;
+    final bordeInput = isDark ? Colors.white24 : const Color(0xFFCBDDD0);
     final baseTextTheme = ThemeData(brightness: brightness).textTheme;
     final figtree = GoogleFonts.figtreeTextTheme(
       baseTextTheme,
@@ -163,14 +156,24 @@ class AppTheme {
     final outfit = GoogleFonts.outfitTextTheme(
       baseTextTheme,
     ).apply(bodyColor: texto, displayColor: texto);
+    TextStyle? sinEspaciado(TextStyle? style) =>
+        style?.copyWith(letterSpacing: 0);
     final appTextTheme = figtree.copyWith(
-      displayLarge: outfit.displayLarge,
-      displayMedium: outfit.displayMedium,
-      displaySmall: outfit.displaySmall,
-      headlineLarge: outfit.headlineLarge,
-      headlineMedium: outfit.headlineMedium,
-      headlineSmall: outfit.headlineSmall,
-      titleLarge: outfit.titleLarge,
+      displayLarge: sinEspaciado(outfit.displayLarge),
+      displayMedium: sinEspaciado(outfit.displayMedium),
+      displaySmall: sinEspaciado(outfit.displaySmall),
+      headlineLarge: sinEspaciado(outfit.headlineLarge),
+      headlineMedium: sinEspaciado(outfit.headlineMedium),
+      headlineSmall: sinEspaciado(outfit.headlineSmall),
+      titleLarge: sinEspaciado(outfit.titleLarge),
+      titleMedium: sinEspaciado(outfit.titleMedium),
+      titleSmall: sinEspaciado(outfit.titleSmall),
+      bodyLarge: sinEspaciado(figtree.bodyLarge),
+      bodyMedium: sinEspaciado(figtree.bodyMedium),
+      bodySmall: sinEspaciado(figtree.bodySmall),
+      labelLarge: sinEspaciado(outfit.labelLarge),
+      labelMedium: sinEspaciado(outfit.labelMedium),
+      labelSmall: sinEspaciado(outfit.labelSmall),
     );
     return ThemeData(
       useMaterial3: true,
@@ -184,10 +187,11 @@ class AppTheme {
         foregroundColor: texto,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.figtree(
+        titleTextStyle: GoogleFonts.outfit(
           color: texto,
-          fontWeight: FontWeight.w800,
-          fontSize: 18,
+          fontWeight: FontWeight.w900,
+          fontSize: 20,
+          letterSpacing: 0,
         ),
       ),
       cardTheme: CardThemeData(
@@ -207,19 +211,39 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark ? AppColors.superficieOscura : Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 17,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: AppColors.linea),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: bordeInput),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: AppColors.linea),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: bordeInput),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.verde, width: 2),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.verde, width: 1.5),
         ),
-        labelStyle: TextStyle(color: suave, fontWeight: FontWeight.w600),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.rojo),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.rojo, width: 1.5),
+        ),
+        labelStyle: TextStyle(
+          color: suave,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+        floatingLabelStyle: TextStyle(
+          color: isDark ? AppColors.verde : AppColors.verdeOscuro,
+          fontWeight: FontWeight.w800,
+        ),
         hintStyle: TextStyle(color: suave, fontWeight: FontWeight.w600),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -232,7 +256,11 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          textStyle: GoogleFonts.outfit(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -244,7 +272,11 @@ class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          textStyle: GoogleFonts.outfit(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -253,7 +285,11 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+          textStyle: GoogleFonts.outfit(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0,
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -266,10 +302,10 @@ class AppTheme {
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800
-                : FontWeight.w600,
-            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            fontFamily: outfit.labelSmall?.fontFamily,
+            fontSize: 10,
+            letterSpacing: 0,
             color: states.contains(WidgetState.selected)
                 ? AppColors.verde
                 : (isDark ? Colors.white70 : AppColors.grisMedio),
@@ -293,8 +329,10 @@ class AppTheme {
             : AppColors.verdeFondo,
         labelStyle: TextStyle(
           color: isDark ? AppColors.verde : AppColors.verdeOscuro,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
+          fontFamily: outfit.labelSmall?.fontFamily,
+          fontWeight: FontWeight.w900,
+          fontSize: 9,
+          letterSpacing: 0,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -305,10 +343,15 @@ class AppTheme {
       tabBarTheme: TabBarThemeData(
         labelColor: isDark ? AppColors.verde : AppColors.verdeOscuro,
         unselectedLabelColor: suave,
-        labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
+        labelStyle: GoogleFonts.outfit(
+          fontWeight: FontWeight.w800,
           fontSize: 14,
+          letterSpacing: 0,
+        ),
+        unselectedLabelStyle: GoogleFonts.outfit(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          letterSpacing: 0,
         ),
         indicatorColor: AppColors.verde,
         dividerColor: isDark ? Colors.white24 : AppColors.linea,
@@ -316,10 +359,11 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? AppColors.superficieOscura : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        titleTextStyle: GoogleFonts.figtree(
+        titleTextStyle: GoogleFonts.outfit(
           color: texto,
           fontSize: 20,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0,
         ),
       ),
       snackBarTheme: SnackBarThemeData(

@@ -1,30 +1,6 @@
 import 'package:flutter/material.dart';
 
-IconData _iconoInsignia(String nombre) => switch (nombre) {
-  'military_tech' => Icons.military_tech_rounded,
-  'local_fire_department' => Icons.local_fire_department_rounded,
-  'flash_on' => Icons.bolt_rounded,
-  'schedule' => Icons.schedule_rounded,
-  'task_alt' => Icons.task_alt_rounded,
-  'groups' => Icons.groups_rounded,
-  'cleaning_services' => Icons.cleaning_services_rounded,
-  'restaurant' => Icons.restaurant_rounded,
-  'inventory_2' => Icons.inventory_2_rounded,
-  'star' || 'estrella' => Icons.star_rounded,
-  'favorite' || 'corazon' => Icons.favorite_rounded,
-  'school' || 'birrete' => Icons.school_rounded,
-  'menu_book' || 'libro' => Icons.menu_book_rounded,
-  'handshake' || 'apreton' => Icons.handshake_rounded,
-  'flag' || 'bandera' => Icons.flag_rounded,
-  'check_circle' || 'check' => Icons.check_circle_rounded,
-  'checklist' => Icons.checklist_rounded,
-  'home' || 'casita' => Icons.home_rounded,
-  'gift' || 'regalo' => Icons.card_giftcard_rounded,
-  'key' || 'llave' => Icons.key_rounded,
-  'park' || 'planta' => Icons.local_florist_rounded,
-  'calendar_month' || 'calendar_today' => Icons.calendar_month_rounded,
-  _ => Icons.emoji_events_rounded,
-};
+import 'icons3d.dart';
 
 /// Tarjeta de insignia con medallón, icono original y estado bloqueado.
 class InsigniaTarjeta extends StatelessWidget {
@@ -88,12 +64,9 @@ class InsigniaTarjeta extends StatelessWidget {
                   ),
                 ),
                 Center(
-                  child: Icon(
-                    _iconoInsignia(icono),
-                    size: size * 0.53,
-                    color: lograda
-                        ? const Color(0xFF173B33)
-                        : const Color(0xFFB4B5B1),
+                  child: Opacity(
+                    opacity: lograda ? 1 : 0.35,
+                    child: insignia3D(icono, size: size * 0.6, animar: false),
                   ),
                 ),
                 if (!lograda)
