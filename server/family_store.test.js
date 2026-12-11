@@ -204,3 +204,19 @@ test('a family code never resolves an invitation code', () => {
   });
   assert.equal(store.getByCode(invite), null);
 });
+
+test('notification receipts prevent duplicate delivery and survive reload', () => {
+  const family = migrateLegacyDatabase(legacyData());
+  const store = new FamilyStore([family]);
+  assert.equal(store.claimNotification(family.id, 'push-1', 100), true);
+  assert.equal(store.claimNotification(family.id, 'push-1', 101), false);
+  assert.equal(store.notificationStatus(family.id, 'push-1'), 'pending');
+  assert.equal(store.completeNotification(family.id, 'push-1', 102), true);
+  assert.equal(store.notificationStatus(family.id, 'push-1'), 'sent');
+
+  const restored = new FamilyStore(store.list());
+  assert.equal(restored.claimNotification(family.id, 'push-1', 103), false);
+  assert.equal(restored.claimNotification(family.id, 'push-2', 100), true);
+  assert.equal(restored.releaseNotification(family.id, 'push-2'), true);
+  assert.equal(restored.claimNotification(family.id, 'push-2', 101), true);
+});

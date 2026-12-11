@@ -421,15 +421,17 @@ async function tokensDe(familyId, userId) {
   }
   return Array.from(_memTokens.get(claveMiembro(familyId, userId)) || []);
 }
-async function enviarPush(familyId, userId, title, body, data) {
+async function enviarPush(familyId, userId, title, body, data, notificationId) {
   if (!admin) return { ok: false, reason: 'no-admin' };
   const tokens = await tokensDe(familyId, userId);
   if (tokens.length === 0) return { ok: false, reason: 'no-tokens' };
+  const messageData = { ...(data || {}) };
+  if (notificationId) messageData.notificationId = notificationId;
   try {
     const resp = await admin.messaging().sendEachForMulticast({
       tokens,
       notification: { title, body },
-      data: data || {},
+      data: messageData,
     });
     if (resp.failureCount > 0) {
       const invalidos = [];
@@ -444,7 +446,11 @@ async function enviarPush(familyId, userId, title, body, data) {
       });
       for (const t of invalidos) await quitarToken(familyId, userId, t);
     }
-    return { ok: true, sent: resp.successCount, failed: resp.failureCount };
+    return {
+      ok: resp.successCount > 0,
+      sent: resp.successCount,
+      failed: resp.failureCount,
+    };
   } catch (e) {
     return { ok: false, error: String(e) };
   }
@@ -1602,12 +1608,46 @@ const server = http.createServer((req, res) => {
       return;
     }
     (async () => {
+      let notificationId;
+      let claimed = false;
       try {
-        const { userId, title, body: texto, data } = await leerJson(req);
+        const {
+          userId,
+          title,
+          body: texto,
+          data,
+          notificationId: requestedNotificationId,
+        } = await leerJson(req);
         const member = familyStore.getMember(auth.family.id, Number(userId));
         if (!member || member.status !== 'approved') {
           responderJson(res, 404, { ok: false, error: 'Integrante no encontrado.' });
           return;
+        }
+        if (requestedNotificationId != null) {
+          notificationId = String(requestedNotificationId);
+          if (!notificationId || notificationId.length > 200) {
+            responderJson(res, 400, { ok: false, error: 'La notificación no es válida.' });
+            return;
+          }
+          claimed = familyStore.claimNotification(
+            auth.family.id,
+            notificationId,
+          );
+          if (!claimed) {
+            const status = familyStore.notificationStatus(
+              auth.family.id,
+              notificationId,
+            );
+            responderJson(
+              res,
+              status === 'sent' ? 200 : 503,
+              status === 'sent'
+                ? { ok: true, duplicate: true }
+                : { ok: false, reason: 'notification-pending' },
+            );
+            return;
+          }
+          await saveFamilyStore();
         }
         const result = await enviarPush(
           auth.family.id,
@@ -1615,10 +1655,23 @@ const server = http.createServer((req, res) => {
           String(title || '').slice(0, 120),
           String(texto || '').slice(0, 500),
           data,
+          notificationId,
         );
-        responderJson(res, 200, result);
+        if (claimed) {
+          if (result.ok) {
+            familyStore.completeNotification(auth.family.id, notificationId);
+          } else {
+            familyStore.releaseNotification(auth.family.id, notificationId);
+          }
+          await saveFamilyStore();
+        }
+        responderJson(res, result.ok ? 200 : 502, result);
       } catch (e) {
-        responderJson(res, 400, { ok: false, error: 'No se pudo enviar la notificación.' });
+        if (claimed) {
+          familyStore.releaseNotification(auth.family.id, notificationId);
+          await saveFamilyStore();
+        }
+        responderJson(res, 500, { ok: false, error: 'No se pudo enviar la notificación.' });
       }
     })();
     return;

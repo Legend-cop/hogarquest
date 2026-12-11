@@ -172,9 +172,9 @@ class SyncClient {
     return token == null ? {} : {'Authorization': 'Bearer $token'};
   }
 
-  Future<void> pushDb(Map<String, dynamic> db) async {
+  Future<bool> pushDb(Map<String, dynamic> db) async {
     try {
-      await html.HttpRequest.request(
+      final response = await html.HttpRequest.request(
         '$_base/db',
         method: 'POST',
         sendData: jsonEncode(db),
@@ -182,23 +182,31 @@ class SyncClient {
           'Content-Type': 'application/json',
           ...await _authHeaders(),
         },
-      );
-    } catch (_) {}
+      ).timeout(const Duration(seconds: 10));
+      if (response.status != 200 || response.responseText == null) {
+        return false;
+      }
+      final decoded = jsonDecode(response.responseText!);
+      return decoded is Map && decoded['ok'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<void> registrarFcmToken(int userId, String token) =>
-      _postJson('/register-token', {'userId': userId, 'token': token});
+  Future<bool> registrarFcmToken(int userId, String token) =>
+      _postJsonResult('/register-token', {'userId': userId, 'token': token});
 
   Future<void> borrarFcmToken(int userId, String token) => _postJson(
     '/register-token',
     {'userId': userId, 'token': token, 'remove': true},
   );
 
-  Future<void> enviarPushFcm(
+  Future<bool> enviarPushFcm(
     int userId,
     String titulo,
     String cuerpo, [
     Map<String, String>? data,
+    String? notificationId,
   ]) async {
     final payload = <String, dynamic>{
       'userId': userId,
@@ -206,7 +214,8 @@ class SyncClient {
       'body': cuerpo,
     };
     if (data != null) payload['data'] = data;
-    await _postJson('/notify', payload);
+    if (notificationId != null) payload['notificationId'] = notificationId;
+    return _postJsonResult('/notify', payload);
   }
 
   Future<void> enviarRecordatorioConfig(int userId, int minutos, int offset) =>
@@ -217,8 +226,12 @@ class SyncClient {
       });
 
   Future<void> _postJson(String path, Map<String, dynamic> body) async {
+    await _postJsonResult(path, body);
+  }
+
+  Future<bool> _postJsonResult(String path, Map<String, dynamic> body) async {
     try {
-      await html.HttpRequest.request(
+      final response = await html.HttpRequest.request(
         '$_base$path',
         method: 'POST',
         sendData: jsonEncode(body),
@@ -226,8 +239,18 @@ class SyncClient {
           'Content-Type': 'application/json',
           ...await _authHeaders(),
         },
-      );
-    } catch (_) {}
+      ).timeout(const Duration(seconds: 10));
+      if (response.status == null ||
+          response.status! < 200 ||
+          response.status! >= 300 ||
+          response.responseText == null) {
+        return false;
+      }
+      final decoded = jsonDecode(response.responseText!);
+      return decoded is Map && decoded['ok'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void listen(void Function() onRemote, {void Function()? onReconnect}) {

@@ -81,6 +81,66 @@ class FamilyStore {
     return this.list().find((family) => family.code === normalized) || null;
   }
 
+  claimNotification(familyId, notificationId, now = Date.now()) {
+    const family = this.getById(familyId);
+    if (!family || typeof notificationId !== 'string' || !notificationId) {
+      throw new TypeError('Se requiere una notificación válida.');
+    }
+    family.notificationReceipts ||= [];
+    const existing = family.notificationReceipts.find(
+      (receipt) => receipt.id === notificationId,
+    );
+    if (
+      existing &&
+      (existing.status === 'sent' ||
+        (existing.status === 'pending' && now - existing.startedAt < 120000))
+    ) {
+      return false;
+    }
+    if (existing) {
+      existing.status = 'pending';
+      existing.startedAt = now;
+      delete existing.sentAt;
+    } else {
+      family.notificationReceipts.push({
+        id: notificationId,
+        status: 'pending',
+        startedAt: now,
+      });
+    }
+    family.notificationReceipts = family.notificationReceipts.slice(-500);
+    return true;
+  }
+
+  notificationStatus(familyId, notificationId) {
+    return this.getById(familyId)?.notificationReceipts?.find(
+      (receipt) => receipt.id === notificationId,
+    )?.status || null;
+  }
+
+  completeNotification(familyId, notificationId, now = Date.now()) {
+    const receipt = this.getById(familyId)?.notificationReceipts?.find(
+      (entry) => entry.id === notificationId,
+    );
+    if (!receipt || receipt.status !== 'pending') return false;
+    receipt.status = 'sent';
+    receipt.sentAt = now;
+    delete receipt.startedAt;
+    return true;
+  }
+
+  releaseNotification(familyId, notificationId) {
+    const family = this.getById(familyId);
+    if (!family?.notificationReceipts) return false;
+    const index = family.notificationReceipts.findIndex(
+      (receipt) =>
+        receipt.id === notificationId && receipt.status === 'pending',
+    );
+    if (index < 0) return false;
+    family.notificationReceipts.splice(index, 1);
+    return true;
+  }
+
   getByUid(uid) {
     for (const family of this.families.values()) {
       const member = family.members.find(

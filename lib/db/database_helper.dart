@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_session.dart';
+import 'local_database_cache.dart';
 import '../models/assignment.dart';
 import '../models/badge.dart';
 import '../models/castigo.dart';
@@ -62,9 +61,8 @@ class DatabaseHelper {
   /// aunque el SSE esté caído.
   Timer? _pollTimer;
 
-  /// Caché local: última copia completa de la base de datos. Permite que la
-  /// app funcione (y muestre datos correctos) aunque el servidor esté apagado.
-  static const _cacheKey = 'hq_db_cache_v1';
+  /// Caché local multiplataforma de la última copia completa de la base.
+  Future<LocalDatabaseCache>? _localCacheFuture;
 
   /// Marcas de borrado ("tombstones"): {box, k, updated_at}. Evitan que un
   /// registro eliminado en un teléfono reaparezca al sincronizar el otro.
@@ -139,14 +137,92 @@ class DatabaseHelper {
   /// Empuja el estado local al servidor (esperando a que termine).
   Future<void> _subirLocal() async {
     final db = _exportar();
-    await _guardarCache();
-    await _client.pushDb(db);
+    await _publicarSnapshot(db);
+  }
+
+  Future<LocalDatabaseCache> _localCache() =>
+      _localCacheFuture ??= LocalDatabaseCache.open();
+
+  Future<String?> _familiaParaSnapshot(Map snapshot) async {
+    final code = _codigoFamilia(snapshot) ?? await AuthSession.readFamilyCode();
+    final normalized = code?.trim().toUpperCase();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
+
+  Future<bool> _publicarSnapshot(
+    Map<String, dynamic> snapshot, {
+    String? familyCode,
+  }) async {
+    await _guardarCache(snapshot);
+    final snapshotFamily = await _familiaParaSnapshot(snapshot);
+    final sessionFamily = (await AuthSession.readFamilyCode())
+        ?.trim()
+        .toUpperCase();
+    if (snapshotFamily != null &&
+        sessionFamily != null &&
+        snapshotFamily != sessionFamily) {
+      return false;
+    }
+    final scope = familyCode ?? snapshotFamily ?? sessionFamily;
+    if (scope == null || scope.isEmpty) return false;
+
+    final cache = await _localCache();
+    final pendingId = await cache.queueSnapshot(
+      familyCode: scope,
+      snapshot: snapshot,
+    );
+    if (!await _client.pushDb(snapshot)) return false;
+
+    await cache.acknowledgeSnapshot(familyCode: scope, id: pendingId);
+    await _drenarNotificacionesPendientes(scope);
+    return true;
+  }
+
+  Future<void> _drenarNotificacionesPendientes([String? familyCode]) async {
+    final activeFamily = familyCode ?? await _familiaParaSnapshot(_exportar());
+    if (activeFamily == null) return;
+    final sessionFamily = (await AuthSession.readFamilyCode())
+        ?.trim()
+        .toUpperCase();
+    if (sessionFamily != null && sessionFamily != activeFamily) return;
+
+    final cache = await _localCache();
+    final pending = await cache.pendingNotifications(familyCode: activeFamily);
+    for (final notification in pending) {
+      final id = notification['id'];
+      final userId = notification['userId'];
+      final title = notification['title'];
+      final body = notification['body'];
+      final rawData = notification['data'];
+      if (id is! String ||
+          userId is! int ||
+          title is! String ||
+          body is! String ||
+          rawData is! Map) {
+        throw const FormatException(
+          'Una notificación pendiente local no tiene un formato válido.',
+        );
+      }
+
+      final sent = await _client.enviarPushFcm(
+        userId,
+        title,
+        body,
+        Map<String, String>.from(rawData),
+        id,
+      );
+      if (sent) {
+        await cache.acknowledgeNotification(familyCode: activeFamily, id: id);
+      } else {
+        await cache.markNotificationAttempt(familyCode: activeFamily, id: id);
+      }
+    }
   }
 
   // --- PUSH (Firebase Cloud Messaging) ------------------------------------
 
   /// Registra el token FCM de este dispositivo para un usuario en el servidor.
-  Future<void> registrarFcmToken(int userId, String token) =>
+  Future<bool> registrarFcmToken(int userId, String token) =>
       _client.registrarFcmToken(userId, token);
 
   /// Quita el token FCM del usuario (al cerrar sesión).
@@ -159,7 +235,21 @@ class DatabaseHelper {
     String titulo,
     String cuerpo, [
     Map<String, String>? data,
-  ]) => _client.enviarPushFcm(userId, titulo, cuerpo, data);
+  ]) async {
+    final snapshot = _exportar();
+    final familyCode = await _familiaParaSnapshot(snapshot);
+    if (familyCode == null) return;
+    await (await _localCache()).enqueueNotification(
+      familyCode: familyCode,
+      userId: userId,
+      title: titulo,
+      body: cuerpo,
+      data: data,
+    );
+    await _publicarSnapshot(snapshot, familyCode: familyCode);
+  }
+
+  Future<void> retryPendingNotifications() => _drenarNotificacionesPendientes();
 
   Future<void> enviarRecordatorioConfig(int userId, int minutos, int offset) =>
       _client.enviarRecordatorioConfig(userId, minutos, offset);
@@ -178,16 +268,33 @@ class DatabaseHelper {
       }
       _sinConexion = false;
       _detenerReintentoConexion();
-      final sessionFamilyCode = await AuthSession.readFamilyCode();
-      final remoteFamilyCode = _codigoFamilia(data);
-      final localFamilyCode = _codigoFamilia(_exportar());
-      if (sessionFamilyCode != null &&
-          remoteFamilyCode != null &&
-          remoteFamilyCode == sessionFamilyCode &&
-          localFamilyCode != remoteFamilyCode) {
-        _aplicar(data);
+      final sessionFamilyCode = (await AuthSession.readFamilyCode())
+          ?.trim()
+          .toUpperCase();
+      final remoteFamilyCode = _codigoFamilia(data)?.trim().toUpperCase();
+      final localFamilyCode = _codigoFamilia(_exportar())?.trim().toUpperCase();
+      final activeFamilyCode = sessionFamilyCode ?? remoteFamilyCode;
+      final cache = await _localCache();
+      final pendingSnapshot = activeFamilyCode == null
+          ? null
+          : await cache.pendingSnapshot(familyCode: activeFamilyCode);
+      if (remoteFamilyCode != null && localFamilyCode != remoteFamilyCode) {
+        final pendingData = pendingSnapshot?['snapshot'];
+        if (pendingData is Map &&
+            _codigoFamilia(pendingData)?.trim().toUpperCase() ==
+                remoteFamilyCode) {
+          _aplicar(pendingData);
+          _mezclar(data);
+        } else {
+          _aplicar(data);
+        }
         _cargado = true;
         await _guardarCache();
+        if (pendingData is Map) {
+          await _publicarSnapshot(_exportar(), familyCode: activeFamilyCode);
+        } else {
+          await _drenarNotificacionesPendientes(activeFamilyCode);
+        }
         return;
       }
       // Se fusiona registro por registro (el más reciente gana) en vez de
@@ -196,9 +303,10 @@ class DatabaseHelper {
       final victoriaLocal = _mezclar(data);
       _cargado = true;
       await _guardarCache();
-      if (victoriaLocal) {
-        // Hay cambios locales más nuevos que el servidor no conoce: subirlos.
-        await _client.pushDb(_exportar());
+      if (victoriaLocal || pendingSnapshot != null) {
+        await _publicarSnapshot(_exportar(), familyCode: activeFamilyCode);
+      } else {
+        await _drenarNotificacionesPendientes(activeFamilyCode);
       }
     } finally {
       _cargandoDesdeServidor = false;
@@ -224,9 +332,9 @@ class DatabaseHelper {
         _detenerReintentoConexion();
         return;
       }
-      await _subirLocal();
       final sinConexionAntes = _sinConexion;
       await _cargarDesdeServidor();
+      if (!_sinConexion) await _subirLocal();
       // Solo notificamos si el servidor volvió (cambio real de estado), para
       // no disparar recargas pesadas en bucle mientras seguimos sin conexión.
       if (sinConexionAntes && !_sinConexion) onRemoteChange?.call();
@@ -548,25 +656,16 @@ class DatabaseHelper {
   }
 
   /// Guarda la copia actual completa de la base en el dispositivo.
-  Future<void> _guardarCache() async {
-    try {
-      final db = _exportar();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_cacheKey, jsonEncode(db));
-    } catch (_) {}
+  Future<void> _guardarCache([Map<String, dynamic>? snapshot]) async {
+    await (await _localCache()).save(snapshot ?? _exportar());
   }
 
   /// Recupera la última copia guardada (para uso sin conexión).
   Future<void> _cargarCache() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_cacheKey);
-      if (raw == null || raw.isEmpty) return;
-      final data = jsonDecode(raw);
-      if (data is! Map) return;
-      _aplicar(data);
-      _cargado = true;
-    } catch (_) {}
+    final data = await (await _localCache()).load();
+    if (data == null) return;
+    _aplicar(data);
+    _cargado = true;
   }
 
   /// Rellena las cajas y tombstones a partir de un mapa completo de la base.
@@ -821,9 +920,12 @@ class DatabaseHelper {
 
   void _persistir() {
     final db = _exportar();
-    // Guardamos localmente siempre (aunque el push falle sin conexión).
-    unawaited(_guardarCache());
-    _client.pushDb(db);
+    // Persist first so a failed network push cannot lose the offline change.
+    unawaited(_persistirYSubir(db));
+  }
+
+  Future<void> _persistirYSubir(Map<String, dynamic> snapshot) async {
+    await _publicarSnapshot(snapshot);
   }
 
   Future<void> _seedIfEmpty() async {
@@ -1982,10 +2084,7 @@ class DatabaseHelper {
         }
         _tombstone(_boxUsuarios, m);
         box.items.removeAt(i);
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }
@@ -2093,15 +2192,11 @@ class DatabaseHelper {
         ),
       ),
     );
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_cacheKey);
+    await (await _localCache()).clear();
     _cargado = false;
     // Guardar caché y empujar al servidor de inmediato para que no
     // queden datos viejos que el sync vuelva a mezclar.
-    await _guardarCache();
-    try {
-      await _client.pushDb(_exportar());
-    } catch (_) {}
+    await _publicarSnapshot(_exportar());
     _reiniciando = false;
   }
 
@@ -2232,10 +2327,7 @@ class DatabaseHelper {
             'ts': DateTime.now().millisecondsSinceEpoch,
           });
         }
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }
@@ -2423,10 +2515,7 @@ class DatabaseHelper {
       if (m['id'] == id) {
         _tombstone(_boxRecompensas, m);
         box.items.removeAt(i);
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }
@@ -2530,10 +2619,7 @@ class DatabaseHelper {
       if (m['id'] == id) {
         _tombstone(_boxInsignias, m);
         box.items.removeAt(i);
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }
@@ -2575,10 +2661,7 @@ class DatabaseHelper {
       if (m['id'] == id) {
         _tombstone(_boxLogros, m);
         box.items.removeAt(i);
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }
@@ -2767,10 +2850,7 @@ class DatabaseHelper {
       if (m['id'] == id) {
         _tombstone(_boxCatalogos, m);
         box.items.removeAt(i);
-        await _guardarCache();
-        try {
-          await _client.pushDb(_exportar());
-        } catch (_) {}
+        await _publicarSnapshot(_exportar());
         return;
       }
     }

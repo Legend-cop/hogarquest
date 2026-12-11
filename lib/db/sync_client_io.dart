@@ -277,30 +277,28 @@ class SyncClient {
     }
   }
 
-  Future<void> pushDb(Map<String, dynamic> db) async {
-    try {
-      await _pushDb(db).timeout(const Duration(seconds: 10));
-    } on TimeoutException {
-      // Sin respuesta del servidor: se reintentará al reconectar.
-    }
-  }
+  Future<bool> pushDb(Map<String, dynamic> db) =>
+      _pushDb(db).timeout(const Duration(seconds: 10), onTimeout: () => false);
 
-  Future<void> _pushDb(Map<String, dynamic> db) async {
+  Future<bool> _pushDb(Map<String, dynamic> db) async {
     final base = await encontrarBase();
-    if (base == null) return;
+    if (base == null) return false;
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       final req = await client.postUrl(Uri.parse('$base/api/db'));
       req.headers.contentType = ContentType.json;
       final token = await AuthSession.readToken();
-      if (token == null) return;
+      if (token == null) return false;
       req.headers.set('Authorization', 'Bearer $token');
       req.write(jsonEncode(db));
       final res = await req.close();
-      await res.drain();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200 || body.isEmpty) return false;
+      final decoded = jsonDecode(body);
+      return decoded is Map && decoded['ok'] == true;
     } catch (_) {
-      // Error de red: se reintentará al reconectar.
+      return false;
     } finally {
       client?.close(force: true);
     }
@@ -309,8 +307,10 @@ class SyncClient {
   /// Escucha notificaciones del servidor vía SSE y llama a [onRemote]
   /// cada vez que otro cliente cambia datos. Se reconecta automáticamente.
   /// Registra el token FCM de este dispositivo para un usuario.
-  Future<void> registrarFcmToken(int userId, String token) =>
-      _postJson('/api/register-token', {'userId': userId, 'token': token});
+  Future<bool> registrarFcmToken(int userId, String token) => _postJsonResult(
+    '/api/register-token',
+    {'userId': userId, 'token': token},
+  );
 
   /// Quita el token FCM del usuario (al cerrar sesión).
   Future<void> borrarFcmToken(int userId, String token) => _postJson(
@@ -319,11 +319,12 @@ class SyncClient {
   );
 
   /// Pide al servidor que envíe un push real al dispositivo del usuario.
-  Future<void> enviarPushFcm(
+  Future<bool> enviarPushFcm(
     int userId,
     String titulo,
     String cuerpo, [
     Map<String, String>? data,
+    String? notificationId,
   ]) async {
     final payload = <String, dynamic>{
       'userId': userId,
@@ -331,7 +332,8 @@ class SyncClient {
       'body': cuerpo,
     };
     if (data != null) payload['data'] = data;
-    await _postJson('/api/notify', payload);
+    if (notificationId != null) payload['notificationId'] = notificationId;
+    return _postJsonResult('/api/notify', payload);
   }
 
   /// Sincroniza la hora del recordatorio diario del usuario con el server.
@@ -343,29 +345,43 @@ class SyncClient {
       });
 
   Future<void> _postJson(String path, Map<String, dynamic> body) async {
+    await _postJsonResult(path, body);
+  }
+
+  Future<bool> _postJsonResult(String path, Map<String, dynamic> body) async {
     try {
-      await _postJsonImpl(path, body).timeout(const Duration(seconds: 10));
-    } on TimeoutException {
-      // Se ignora: la acción se reintentará más tarde.
+      return await _postJsonImpl(
+        path,
+        body,
+      ).timeout(const Duration(seconds: 10), onTimeout: () => false);
+    } catch (_) {
+      return false;
     }
   }
 
-  Future<void> _postJsonImpl(String path, Map<String, dynamic> body) async {
+  Future<bool> _postJsonImpl(String path, Map<String, dynamic> body) async {
     final base = await encontrarBase();
-    if (base == null) return;
+    if (base == null) return false;
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       final req = await client.postUrl(Uri.parse('$base$path'));
       req.headers.contentType = ContentType.json;
       final token = await AuthSession.readToken();
-      if (token == null) return;
+      if (token == null) return false;
       req.headers.set('Authorization', 'Bearer $token');
       req.write(jsonEncode(body));
       final res = await req.close();
-      await res.drain();
+      final responseBody = await res.transform(utf8.decoder).join();
+      if (res.statusCode < 200 ||
+          res.statusCode >= 300 ||
+          responseBody.isEmpty) {
+        return false;
+      }
+      final decoded = jsonDecode(responseBody);
+      return decoded is Map && decoded['ok'] == true;
     } catch (_) {
-      // Error de red: se ignora.
+      return false;
     } finally {
       client?.close(force: true);
     }

@@ -165,6 +165,7 @@ class AppProvider extends ChangeNotifier {
       unawaited(
         NotificationService.instance.sincronizar(app: this, userId: user.id!),
       );
+      unawaited(PushService.instance.registrarPara(user.id!));
     }
   }
 
@@ -181,8 +182,12 @@ class AppProvider extends ChangeNotifier {
     try {
       do {
         _recargaRemotaPendiente = false;
+        final estabaSinConexion = _sinConexion;
         _sinConexion = _db.sinConexion;
         final id = _usuarioActual?.id;
+        if (estabaSinConexion && !_sinConexion && id != null) {
+          unawaited(PushService.instance.registrarPara(id));
+        }
         if (id != null) {
           final u = await _db.getUserById(id);
           if (u != null) _usuarioActual = u;

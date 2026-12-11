@@ -109,7 +109,15 @@ class PushService {
   Future<void> _refrescarToken() async {
     final token = await _tokenActual();
     if (token != null && _userId != null) {
-      await DatabaseHelper.instance.registrarFcmToken(_userId!, token);
+      final registrado = await DatabaseHelper.instance.registrarFcmToken(
+        _userId!,
+        token,
+      );
+      if (!registrado) {
+        debugPrint('[Push] no se pudo registrar el token; se reintentará.');
+        return;
+      }
+      await DatabaseHelper.instance.retryPendingNotifications();
     }
   }
 
