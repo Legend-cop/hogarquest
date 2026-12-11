@@ -1266,7 +1266,7 @@ class _MascotPainter extends CustomPainter {
     }
   }
 
-  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), 7);
+  Paint _trazo() => _trazoCon(const Color(0xFF0F172A), 4.5);
 
   /// Trazo con un grosor consistente en todas las mascotas.
   Paint _trazoCon(Color color, double ancho) {
@@ -2211,7 +2211,7 @@ class _MascotPainter extends CustomPainter {
     canvas.drawRRect(parche, _trazoCon(const Color(0xFF10191C), 3));
     _cara(canvas, s, Offset(110 * s, 123 * s), 0.64);
 
-    final flecos = _trazoCon(const Color(0xFFE5B85C), 5);
+    final flecos = _trazoCon(const Color(0xFFE5B85C), 3.5);
     for (final x in const [48.0, 67, 86, 105, 124, 143, 162, 179]) {
       canvas.drawLine(
         Offset(x * s, 151 * s),
@@ -2231,7 +2231,7 @@ class _MascotPainter extends CustomPainter {
       ..close();
     canvas.drawPath(cola, _relleno(const Color(0xFF69747A)));
     canvas.drawPath(cola, stroke);
-    final rayasCola = _trazoCon(const Color(0xFFD9E0E2), 6);
+    final rayasCola = _trazoCon(const Color(0xFFD9E0E2), 4);
     for (final x in const [158.0, 174, 190]) {
       canvas.drawLine(
         Offset(x * s, 169 * s),
@@ -2371,7 +2371,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(20 * s),
     );
-    canvas.drawRRect(cola, _relleno(const Color(0xFF754B32)));
+    canvas.drawRRect(cola, _relleno(const Color(0xFF8B5A3C)));
     canvas.drawRRect(cola, stroke);
     final marcasCola = _trazoCon(const Color(0xFF9A7154), 3);
     for (final x in const [145.0, 158, 171, 184]) {
@@ -2386,12 +2386,12 @@ class _MascotPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(x * s, 83 * s),
         19 * s,
-        _relleno(const Color(0xFF9B6544)),
+        _relleno(const Color(0xFFC47A4B)),
       );
       canvas.drawCircle(
         Offset(x * s, 84 * s),
         9 * s,
-        _relleno(const Color(0xFFD99B72)),
+        _relleno(const Color(0xFFE9AB82)),
       );
     }
 
@@ -2403,7 +2403,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(54 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF9B6544)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFC47A4B)));
     canvas.drawRRect(cuerpo, stroke);
 
     final panza = RRect.fromRectAndRadius(
@@ -2424,7 +2424,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(35 * s),
     );
-    canvas.drawRRect(cara, _relleno(const Color(0xFFD8A47E)));
+    canvas.drawRRect(cara, _relleno(const Color(0xFFE0A278)));
     _ojos(canvas, s, Offset(110 * s, 116 * s), 0.82);
 
     final hocico = RRect.fromRectAndRadius(
@@ -2435,7 +2435,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(15 * s),
     );
-    canvas.drawRRect(hocico, _relleno(const Color(0xFFF2D7BE)));
+    canvas.drawRRect(hocico, _relleno(const Color(0xFFF8E2CD)));
     canvas.drawCircle(
       Offset(110 * s, 135 * s),
       6 * s,
@@ -2462,7 +2462,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(12 * s),
     );
-    canvas.drawRRect(peto, _relleno(const Color(0xFF168A82)));
+    canvas.drawRRect(peto, _relleno(const Color(0xFF159F91)));
     canvas.drawRRect(peto, stroke);
 
     final casco = Path()
@@ -2470,7 +2470,7 @@ class _MascotPainter extends CustomPainter {
       ..cubicTo(56 * s, 46 * s, 78 * s, 35 * s, 110 * s, 35 * s)
       ..cubicTo(142 * s, 35 * s, 164 * s, 46 * s, 166 * s, 88 * s)
       ..close();
-    canvas.drawPath(casco, _relleno(const Color(0xFFF4C542)));
+    canvas.drawPath(casco, _relleno(const Color(0xFFFFD34E)));
     canvas.drawPath(casco, stroke);
     final ala = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -2480,7 +2480,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(8 * s),
     );
-    canvas.drawRRect(ala, _relleno(const Color(0xFFE5AE2B)));
+    canvas.drawRRect(ala, _relleno(const Color(0xFFF6B93B)));
     canvas.drawRRect(ala, stroke);
   }
 
@@ -2492,28 +2492,28 @@ class _MascotPainter extends CustomPainter {
       ..cubicTo(57 * s, 79 * s, 55 * s, 20 * s, 82 * s, 25 * s)
       ..cubicTo(105 * s, 30 * s, 99 * s, 82 * s, 111 * s, 105 * s)
       ..close();
-    canvas.drawPath(orejaIzquierda, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawPath(orejaIzquierda, _relleno(const Color(0xFFFFF7EF)));
     canvas.drawPath(orejaIzquierda, stroke);
     final interiorIzquierdo = Path()
       ..moveTo(81 * s, 91 * s)
       ..cubicTo(69 * s, 68 * s, 67 * s, 38 * s, 79 * s, 38 * s)
       ..cubicTo(91 * s, 40 * s, 91 * s, 75 * s, 96 * s, 94 * s)
       ..close();
-    canvas.drawPath(interiorIzquierdo, _relleno(const Color(0xFFF2B8A0)));
+    canvas.drawPath(interiorIzquierdo, _relleno(const Color(0xFFF4A6A1)));
 
     final orejaDerecha = Path()
       ..moveTo(111 * s, 105 * s)
       ..cubicTo(123 * s, 79 * s, 116 * s, 30 * s, 139 * s, 25 * s)
       ..cubicTo(166 * s, 20 * s, 163 * s, 79 * s, 140 * s, 113 * s)
       ..close();
-    canvas.drawPath(orejaDerecha, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawPath(orejaDerecha, _relleno(const Color(0xFFFFF7EF)));
     canvas.drawPath(orejaDerecha, stroke);
     final interiorDerecho = Path()
       ..moveTo(126 * s, 94 * s)
       ..cubicTo(131 * s, 75 * s, 129 * s, 40 * s, 141 * s, 38 * s)
       ..cubicTo(153 * s, 38 * s, 151 * s, 68 * s, 139 * s, 91 * s)
       ..close();
-    canvas.drawPath(interiorDerecho, _relleno(const Color(0xFFF2B8A0)));
+    canvas.drawPath(interiorDerecho, _relleno(const Color(0xFFF4A6A1)));
 
     final cuerpo = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -2523,7 +2523,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(52 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFFFF7EF)));
     canvas.drawRRect(cuerpo, stroke);
     final panza = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -2543,23 +2543,34 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(37 * s),
     );
-    canvas.drawRRect(cara, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawRRect(cara, _relleno(const Color(0xFFFFF7EF)));
     _cara(canvas, s, Offset(108 * s, 123 * s), 0.82);
 
     final delantal = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: Offset(108 * s, 177 * s),
-        width: 72 * s,
-        height: 44 * s,
+        width: 80 * s,
+        height: 48 * s,
       ),
       Radius.circular(13 * s),
     );
-    canvas.drawRRect(delantal, _relleno(const Color(0xFF4D9B58)));
+    canvas.drawRRect(delantal, _relleno(const Color(0xFF35A86B)));
     canvas.drawRRect(delantal, stroke);
-    canvas.drawCircle(
-      Offset(108 * s, 174 * s),
-      5 * s,
-      _relleno(const Color(0xFFE5B85C)),
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(102 * s, 175 * s),
+        width: 8 * s,
+        height: 13 * s,
+      ),
+      _relleno(const Color(0xFFB7DD55)),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(114 * s, 175 * s),
+        width: 8 * s,
+        height: 13 * s,
+      ),
+      _relleno(const Color(0xFF77C765)),
     );
 
     final regadera = RRect.fromRectAndRadius(
@@ -2570,17 +2581,17 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(7 * s),
     );
-    canvas.drawRRect(regadera, _relleno(const Color(0xFF5AB5C4)));
+    canvas.drawRRect(regadera, _relleno(const Color(0xFF42C3D4)));
     canvas.drawRRect(regadera, stroke);
     final asa = Path()
       ..moveTo(151 * s, 153 * s)
       ..cubicTo(144 * s, 136 * s, 178 * s, 136 * s, 175 * s, 153 * s);
-    canvas.drawPath(asa, _trazoCon(const Color(0xFF0F172A), 4));
+    canvas.drawPath(asa, _trazoCon(const Color(0xFF0F172A), 3.5));
     final pico = Path()
       ..moveTo(177 * s, 159 * s)
       ..lineTo(193 * s, 150 * s)
       ..lineTo(189 * s, 161 * s);
-    canvas.drawPath(pico, _trazoCon(const Color(0xFF0F172A), 5));
+    canvas.drawPath(pico, _trazoCon(const Color(0xFF0F172A), 3.5));
   }
 
   /// Rey Hogar: corona dorada con joyas, capa real y túnica.
@@ -2593,7 +2604,7 @@ class _MascotPainter extends CustomPainter {
       ..lineTo(170 * s, 206 * s)
       ..quadraticBezierTo(194 * s, 172 * s, 166 * s, 116 * s)
       ..close();
-    canvas.drawPath(capa, _relleno(const Color(0xFFDC2626)));
+    canvas.drawPath(capa, _relleno(const Color(0xFFF26D67)));
     canvas.drawPath(capa, stroke);
     // Túnica real.
     final cuerpo = RRect.fromRectAndRadius(
@@ -2604,7 +2615,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(52 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF7C3AED)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF8B5CF6)));
     canvas.drawRRect(cuerpo, stroke);
     // Gargantilla / joya del cuello.
     canvas.drawCircle(
@@ -2666,7 +2677,7 @@ class _MascotPainter extends CustomPainter {
         ),
         Radius.circular(16 * s),
       );
-      canvas.drawRRect(brazo, _relleno(const Color(0xFF94A3B8)));
+      canvas.drawRRect(brazo, _relleno(const Color(0xFF50B9C9)));
       canvas.drawRRect(brazo, stroke);
     }
     // Pechera.
@@ -2678,7 +2689,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(26 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFCBD5E1)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF77CDD7)));
     canvas.drawRRect(cuerpo, stroke);
     // Escudo en el pecho.
     final escudo = Path()
@@ -2689,14 +2700,14 @@ class _MascotPainter extends CustomPainter {
       ..quadraticBezierTo(78 * s, 194 * s, 78 * s, 172 * s)
       ..lineTo(78 * s, 142 * s)
       ..close();
-    canvas.drawPath(escudo, _relleno(const Color(0xFF06B6D4)));
+    canvas.drawPath(escudo, _relleno(const Color(0xFF13A9B7)));
     canvas.drawPath(escudo, stroke);
     // Palomita dentro del escudo.
     final chk = Path()
       ..moveTo(94 * s, 164 * s)
       ..lineTo(105 * s, 175 * s)
       ..lineTo(128 * s, 150 * s);
-    canvas.drawPath(chk, _trazoCon(const Color(0xFFFFFFFF), 6));
+    canvas.drawPath(chk, _trazoCon(const Color(0xFFFFFFFF), 4.5));
     // Cabeza.
     final cabeza = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -2706,7 +2717,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(28 * s),
     );
-    canvas.drawRRect(cabeza, _relleno(const Color(0xFFE2E8F0)));
+    canvas.drawRRect(cabeza, _relleno(const Color(0xFFE5F8F8)));
     canvas.drawRRect(cabeza, stroke);
     // Visor.
     final visor = RRect.fromRectAndRadius(
@@ -2724,7 +2735,7 @@ class _MascotPainter extends CustomPainter {
       canvas.drawCircle(
         Offset((110 + dx) * s, 76 * s),
         7 * s,
-        _relleno(const Color(0xFF22D3EE)),
+        _relleno(const Color(0xFF29D4DB)),
       );
     }
   }
@@ -2738,7 +2749,7 @@ class _MascotPainter extends CustomPainter {
       ..quadraticBezierTo(8 * s, 170 * s, 14 * s, 200 * s)
       ..quadraticBezierTo(54 * s, 200 * s, 80 * s, 184 * s)
       ..close();
-    canvas.drawPath(cola, _relleno(const Color(0xFFEAB308)));
+    canvas.drawPath(cola, _relleno(const Color(0xFFF4B942)));
     canvas.drawPath(cola, stroke);
     // Brazo corto.
     final brazo = RRect.fromRectAndRadius(
@@ -2749,7 +2760,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(12 * s),
     );
-    canvas.drawRRect(brazo, _relleno(const Color(0xFFEAB308)));
+    canvas.drawRRect(brazo, _relleno(const Color(0xFFF4B942)));
     canvas.drawRRect(brazo, stroke);
     // Hocico.
     final hocico = RRect.fromRectAndRadius(
@@ -2760,7 +2771,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(26 * s),
     );
-    canvas.drawRRect(hocico, _relleno(const Color(0xFFFACC15)));
+    canvas.drawRRect(hocico, _relleno(const Color(0xFFFFD85A)));
     canvas.drawRRect(hocico, stroke);
     // Cuerpo.
     final cuerpo = RRect.fromRectAndRadius(
@@ -2771,7 +2782,7 @@ class _MascotPainter extends CustomPainter {
       ),
       Radius.circular(56 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFFACC15)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFFFC83D)));
     canvas.drawRRect(cuerpo, stroke);
     // Corona de jefe (se sienta sobre la cabeza).
     final corona = Path()
