@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'auth_session.dart';
 import 'local_database_cache.dart';
+import 'photo_store.dart';
 import '../models/assignment.dart';
 import '../models/badge.dart';
 import '../models/castigo.dart';
@@ -40,6 +41,7 @@ class DatabaseHelper {
   final SyncClient _client = SyncClient();
   final Map<String, _Box> _boxes = {};
   bool _cargado = false;
+  bool _cuentaEliminadaRemotamente = false;
   bool _reiniciando = false;
   Timer? _debounce;
 
@@ -104,14 +106,16 @@ class DatabaseHelper {
     // datos remotos más recientes con la caché vieja.
     await _cargarDesdeServidor();
     if (_cargado) await _subirLocal();
-    _migrarContrasenas();
-    await _seedIfEmpty();
-    await _seedPerfilesSemana();
-    await _seedCatalogo();
-    _migrarCatalogoCategorias();
-    _migrarContrasenas();
-    _migrarCategoriasTareas();
-    _persistir();
+    if (!_cuentaEliminadaRemotamente) {
+      _migrarContrasenas();
+      await _seedIfEmpty();
+      await _seedPerfilesSemana();
+      await _seedCatalogo();
+      _migrarCatalogoCategorias();
+      _migrarContrasenas();
+      _migrarCategoriasTareas();
+      _persistir();
+    }
     _client.listen(
       () async {
         await _cargarDesdeServidor();
@@ -259,6 +263,17 @@ class DatabaseHelper {
     _cargandoDesdeServidor = true;
     try {
       final data = await _client.fetchDb();
+      if (data?['accountDeleted'] == true) {
+        _sinConexion = false;
+        _detenerReintentoConexion();
+        await (await _localCache()).clear();
+        _boxes.clear();
+        _tombstones.clear();
+        _cargado = false;
+        _cuentaEliminadaRemotamente = true;
+        await AuthSession.clear();
+        return;
+      }
       if (data == null || data.isEmpty) {
         // Servidor sin conexión: usamos la última copia guardada en caché.
         _sinConexion = true;
@@ -266,6 +281,7 @@ class DatabaseHelper {
         _iniciarReintentoConexion();
         return;
       }
+      _cuentaEliminadaRemotamente = false;
       _sinConexion = false;
       _detenerReintentoConexion();
       final sessionFamilyCode = (await AuthSession.readFamilyCode())
@@ -546,6 +562,7 @@ class DatabaseHelper {
         final clave = '$boxName|$id';
         final d = tombstones[clave];
         if (d == null) return true;
+        if (d['permanent'] == true) return false;
         final tsTomb = d['updated_at'] as int? ?? 0;
         // created_at es estable para tareas (el servidor no lo re-firma).
         // Para registros sin created_at (usuarios, etc.) usamos updated_at.
@@ -1972,6 +1989,74 @@ class DatabaseHelper {
       _client.linkGoogle(idToken);
 
   Future<Map<String, dynamic>?> checkAuthStatus() => _client.authStatus();
+
+  Future<Map<String, dynamic>?> eliminarCuenta({
+    required int userId,
+    required bool esAdmin,
+  }) async {
+    _reiniciando = true;
+    _debounce?.cancel();
+    _reconnectTimer?.cancel();
+    _pollTimer?.cancel();
+
+    Map<String, dynamic>? response;
+    try {
+      response = await _client.deleteAccount();
+    } catch (_) {
+      _reiniciando = false;
+      _reanudarPoll();
+      rethrow;
+    }
+
+    if (response == null || response['ok'] != true) {
+      _reiniciando = false;
+      _reanudarPoll();
+      return response ??
+          {
+            'ok': false,
+            'error':
+                'Se necesita conexión al servidor para eliminar la cuenta y sus datos.',
+          };
+    }
+
+    try {
+      final fotosLocales = <String>{};
+      final usuarios = _boxes[_boxUsuarios]?.items ?? const [];
+      final recompensas = _boxes[_boxRecompensas]?.items ?? const [];
+      for (final usuario in usuarios) {
+        if (esAdmin || usuario['id'] == userId) {
+          final path = usuario['foto_local'] as String?;
+          if (path != null && path.isNotEmpty) fotosLocales.add(path);
+        }
+      }
+      if (esAdmin) {
+        for (final recompensa in recompensas) {
+          final path = recompensa['foto_local'] as String?;
+          if (path != null && path.isNotEmpty) fotosLocales.add(path);
+        }
+      }
+      for (final path in fotosLocales) {
+        await PhotoStore.eliminarLocal(path);
+      }
+      await (await _localCache()).clear();
+    } finally {
+      _boxes.clear();
+      _tombstones.clear();
+      _cargado = false;
+      await AuthSession.clear();
+      _reiniciando = false;
+      _reanudarPoll();
+    }
+    return response;
+  }
+
+  void _reanudarPoll() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      await _cargarDesdeServidor();
+      onRemoteChange?.call();
+    });
+  }
 
   Future<void> refreshFromServer() => _cargarDesdeServidor();
 

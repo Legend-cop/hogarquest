@@ -230,6 +230,11 @@ class SyncClient {
   Future<Map<String, dynamic>?> authStatus() =>
       _getAuthenticated('/api/auth/status');
 
+  Future<Map<String, dynamic>?> deleteAccount() => _postAuthenticated(
+    '/api/account/delete',
+    const {'confirm': true},
+  ).timeout(const Duration(seconds: 60), onTimeout: () => null);
+
   Future<Map<String, dynamic>?> _postAuthenticated(
     String path,
     Map<String, dynamic> payload,

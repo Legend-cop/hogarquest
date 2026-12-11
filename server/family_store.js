@@ -78,7 +78,9 @@ class FamilyStore {
   getByCode(code) {
     const normalized = normalizeCode(code);
     if (!normalized) return null;
-    return this.list().find((family) => family.code === normalized) || null;
+    return this.list().find(
+      (family) => !family.deleted && family.code === normalized,
+    ) || null;
   }
 
   claimNotification(familyId, notificationId, now = Date.now()) {
@@ -308,7 +310,11 @@ class FamilyStore {
         throw new Error('Ese nombre de usuario ya existe en la familia.');
       }
       Object.assign(invitation, claim.invitation);
-      const userId = Math.max(0, ...family.data.usuarios.map((entry) => Number(entry.id) || 0)) + 1;
+      const userId = Math.max(
+        0,
+        ...family.data.usuarios.map((entry) => Number(entry.id) || 0),
+        ...family.members.map((entry) => Number(entry.userId) || 0),
+      ) + 1;
       family.data.usuarios.push({
         ...user,
         id: userId,
@@ -346,6 +352,110 @@ class FamilyStore {
     user.approval_status = 'approved';
     user.updated_at = Date.now();
     return user;
+  }
+
+  deleteMember({ familyId, userId }) {
+    const family = this.getById(familyId);
+    const member = this.getMember(familyId, userId);
+    if (!family || !member || member.status === 'deleted') {
+      throw new Error('No existe una cuenta activa para eliminar.');
+    }
+    if (member.role === 'admin') {
+      throw new Error('La cuenta administradora debe eliminar el hogar completo.');
+    }
+
+    const user = (family.data.usuarios || []).find(
+      (entry) => Number(entry.id) === Number(userId),
+    );
+    const deletedAt = Math.max(
+      Date.now(),
+      (Number(user?.updated_at) || 0) + 1,
+    );
+    family.data.deleted ||= [];
+    family.data.deleted = family.data.deleted.filter(
+      (entry) => entry.box !== 'usuarios' || entry.k !== `id:${userId}`,
+    );
+    family.data.deleted.push({
+      box: 'usuarios',
+      k: `id:${userId}`,
+      updated_at: deletedAt,
+      permanent: true,
+    });
+    family.data.usuarios = (family.data.usuarios || []).filter(
+      (user) => Number(user.id) !== Number(userId),
+    );
+    family.data.asignaciones = (family.data.asignaciones || [])
+      .filter((entry) => Number(entry.usuario_id) !== Number(userId))
+      .map((entry) => {
+        if (Number(entry.robada_por) !== Number(userId)) return entry;
+        const cleaned = { ...entry };
+        delete cleaned.robada_por;
+        delete cleaned.fecha_robo;
+        return cleaned;
+      });
+    for (const box of ['canjes', 'castigos']) {
+      family.data[box] = (family.data[box] || []).filter(
+        (entry) => Number(entry.usuario_id) !== Number(userId),
+      );
+    }
+    family.data.retos = (family.data.retos || []).map((reto) => {
+      const cleaned = { ...reto };
+      for (const field of ['cumplidos', 'aprobados']) {
+        if (Array.isArray(cleaned[field])) {
+          cleaned[field] = cleaned[field].filter(
+            (id) => Number(id) !== Number(userId),
+          );
+        }
+      }
+      for (const field of ['acumulados', 'marcas']) {
+        if (cleaned[field] && typeof cleaned[field] === 'object') {
+          cleaned[field] = Object.fromEntries(
+            Object.entries(cleaned[field]).filter(
+              ([id]) => Number(id) !== Number(userId),
+            ),
+          );
+        }
+      }
+      if (cleaned.robados && typeof cleaned.robados === 'object') {
+        cleaned.robados = Object.fromEntries(
+          Object.entries(cleaned.robados).filter(
+            ([id, value]) =>
+              Number(id) !== Number(userId) &&
+              Number(value) !== Number(userId),
+          ),
+        );
+      }
+      if (cleaned.tomas && typeof cleaned.tomas === 'object') {
+        cleaned.tomas = Object.fromEntries(
+          Object.entries(cleaned.tomas).filter(
+            ([, value]) => Number(value) !== Number(userId),
+          ),
+        );
+      }
+      if (Number(cleaned.ganador) === Number(userId)) delete cleaned.ganador;
+      return cleaned;
+    });
+
+    member.uid = null;
+    member.uids = [];
+    member.status = 'deleted';
+    return member;
+  }
+
+  deleteFamily(familyId) {
+    const family = this.getById(familyId);
+    if (!family || family.deleted) {
+      throw new Error('No existe el hogar para eliminar.');
+    }
+    family.deleted = true;
+    family.deletedAt = Date.now();
+    family.code = '';
+    family.name = '';
+    family.data = clone(EMPTY_DATABASE);
+    family.members = [];
+    family.invitations = [];
+    delete family.notificationReceipts;
+    return family;
   }
 }
 

@@ -62,6 +62,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     onReiniciar: _reiniciarDatos,
                   ),
                 ],
+                const SizedBox(height: 16),
+                _EliminarCuentaCard(onEliminar: _eliminarCuenta),
                 const SizedBox(height: 24),
               ],
             ),
@@ -288,6 +290,103 @@ class _AjustesScreenState extends State<AjustesScreen> {
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
   }
+
+  Future<void> _eliminarCuenta() async {
+    final app = context.read<AppProvider>();
+    final esAdmin = app.usuarioActual?.esAdmin ?? false;
+    final controller = TextEditingController();
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          esAdmin ? 'Eliminar hogar y cuentas' : 'Eliminar mi cuenta',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                esAdmin
+                    ? 'Se eliminarán permanentemente el hogar, todas las cuentas '
+                          'de sus integrantes y sus datos: tareas, puntos, canjes, '
+                          'retos, insignias, invitaciones y fotos. No se puede deshacer.'
+                    : 'Se eliminarán permanentemente tu cuenta y tus datos '
+                          'personales, como tu progreso, asignaciones, canjes, '
+                          'castigos y fotos. El hogar y los datos compartidos de los '
+                          'demás integrantes permanecerán. No se puede deshacer.',
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Necesitas conexión al servidor. Para confirmar, escribe ELIMINAR.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: 'Escribe ELIMINAR',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          DialogActions(
+            onCancel: () => Navigator.pop(ctx, false),
+            primary: DuoButton(
+              fullWidth: false,
+              color: AppColors.rojo,
+              borderColor: AppColors.rojoOscuro,
+              onPressed: () {
+                if (controller.text.trim() != 'ELIMINAR') {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('Escribe ELIMINAR para continuar.'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              label: 'Eliminar',
+            ),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (confirmar != true || !mounted) return;
+
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20),
+            Text('Eliminando cuenta y datos...'),
+          ],
+        ),
+      ),
+    );
+    try {
+      await app.eliminarCuenta();
+      if (navigator.mounted && navigator.canPop()) navigator.pop();
+    } catch (error) {
+      if (navigator.mounted && navigator.canPop()) navigator.pop();
+      if (messenger.mounted) {
+        final details = error is StateError ? error.message : error.toString();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('No se pudo completar la eliminación: $details'),
+          ),
+        );
+      }
+    }
+  }
 }
 
 /// Tarjeta oscura #1E1E1E (dark) / blanca (light) con encabezado.
@@ -413,7 +512,9 @@ class _SincronizacionCard extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const SincronizacionLocalScreen()),
+              MaterialPageRoute(
+                builder: (_) => const SincronizacionLocalScreen(),
+              ),
             ),
           ),
           const Divider(height: 1),
@@ -427,7 +528,9 @@ class _SincronizacionCard extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const SincronizacionBluetoothScreen()),
+              MaterialPageRoute(
+                builder: (_) => const SincronizacionBluetoothScreen(),
+              ),
             ),
           ),
         ],
@@ -756,6 +859,35 @@ class _AdministracionCard extends StatelessWidget {
             onTap: onReiniciar,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EliminarCuentaCard extends StatelessWidget {
+  final VoidCallback onEliminar;
+
+  const _EliminarCuentaCard({required this.onEliminar});
+
+  @override
+  Widget build(BuildContext context) {
+    return _AjustesTarjeta(
+      titulo: 'Cuenta y datos',
+      icono: Icons.delete_forever,
+      colorIcono: AppColors.rojo,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.person_remove, color: AppColors.rojo),
+        title: const Text(
+          'Eliminar cuenta y datos',
+          style: TextStyle(color: AppColors.rojo),
+        ),
+        subtitle: Text(
+          'Borra tu cuenta; si eres administrador, elimina todo el hogar.',
+          style: TextStyle(color: textoSuaveTema(context)),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.rojo),
+        onTap: onEliminar,
       ),
     );
   }

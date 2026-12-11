@@ -22,7 +22,8 @@ class SyncClient {
         requestHeaders: headers,
       );
       final decoded = jsonDecode(req.responseText!);
-      if (decoded is Map && decoded['usuarios'] is List) {
+      if (decoded is Map &&
+          (decoded['usuarios'] is List || decoded['accountDeleted'] == true)) {
         return Map<String, dynamic>.from(decoded);
       }
     } catch (_) {}
@@ -131,6 +132,11 @@ class SyncClient {
 
   Future<Map<String, dynamic>?> authStatus() =>
       _getAuthenticated('/auth/status');
+
+  Future<Map<String, dynamic>?> deleteAccount() => _postAuthenticated(
+    '/account/delete',
+    const {'confirm': true},
+  ).timeout(const Duration(seconds: 60), onTimeout: () => null);
 
   Future<Map<String, dynamic>?> _postAuthenticated(
     String path,

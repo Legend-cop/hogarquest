@@ -32,4 +32,14 @@ class PhotoStore {
     await dest.writeAsBytes(bytes);
     return dest.path;
   }
+
+  static Future<void> eliminarLocal(String? path) async {
+    if (kIsWeb || path == null || path.isEmpty) return;
+    final dir = await getApplicationDocumentsDirectory();
+    final photosPath = Directory('${dir.path}/hq_photos').absolute.path;
+    final file = File(path).absolute;
+    final prefix = '$photosPath${Platform.pathSeparator}';
+    if (!file.path.toLowerCase().startsWith(prefix.toLowerCase())) return;
+    if (await file.exists()) await file.delete();
+  }
 }

@@ -220,3 +220,72 @@ test('notification receipts prevent duplicate delivery and survive reload', () =
   assert.equal(restored.releaseNotification(family.id, 'push-2'), true);
   assert.equal(restored.claimNotification(family.id, 'push-2', 101), true);
 });
+
+test('deleting a member removes personal data and anonymizes challenge references', () => {
+  const family = migrateLegacyDatabase(legacyData());
+  const store = new FamilyStore([family]);
+  store.bindIdentity(family.id, 2, 'uid-child');
+  family.data.asignaciones = [
+    { id: 1, usuario_id: 2, tarea_id: 8 },
+    { id: 2, usuario_id: 5, tarea_id: 8, robada_por: 2, fecha_robo: 'today' },
+  ];
+  family.data.canjes = [{ id: 1, usuario_id: 2 }, { id: 2, usuario_id: 5 }];
+  family.data.castigos = [{ id: 1, usuario_id: 2 }, { id: 2, usuario_id: 5 }];
+  family.data.retos = [{
+    id: 1,
+    cumplidos: [2, 5],
+    aprobados: [2],
+    acumulados: { 2: 10, 5: 20 },
+    marcas: { 2: 100, 5: 200 },
+    robados: { 2: 5, 5: 2 },
+    tomas: { 2: 5, 8: 2, 9: 5 },
+    ganador: 2,
+  }];
+
+  store.deleteMember({ familyId: family.id, userId: 2 });
+
+  assert.deepEqual(family.data.usuarios.map((user) => user.id), [5]);
+  assert.deepEqual(family.data.asignaciones, [
+    { id: 2, usuario_id: 5, tarea_id: 8 },
+  ]);
+  assert.deepEqual(family.data.canjes, [{ id: 2, usuario_id: 5 }]);
+  assert.deepEqual(family.data.castigos, [{ id: 2, usuario_id: 5 }]);
+  assert.equal(family.data.deleted[0].box, 'usuarios');
+  assert.equal(family.data.deleted[0].k, 'id:2');
+  assert.equal(family.data.deleted[0].permanent, true);
+  assert.deepEqual(family.data.retos[0], {
+    id: 1,
+    cumplidos: [5],
+    aprobados: [],
+    acumulados: { 5: 20 },
+    marcas: { 5: 200 },
+    robados: {},
+    tomas: { 2: 5, 9: 5 },
+  });
+  assert.deepEqual(store.getMember(family.id, 2), {
+    uid: null,
+    uids: [],
+    userId: 2,
+    role: 'integrante',
+    status: 'deleted',
+  });
+  assert.equal(store.getByUid('uid-child'), null);
+});
+
+test('an administrator can only remove the entire family', () => {
+  const family = migrateLegacyDatabase(legacyData());
+  const store = new FamilyStore([family]);
+
+  assert.throws(
+    () => store.deleteMember({ familyId: family.id, userId: 5 }),
+    /eliminar el hogar completo/,
+  );
+  const deleted = store.deleteFamily(family.id);
+  assert.equal(deleted, family);
+  assert.equal(deleted.deleted, true);
+  assert.equal(deleted.code, '');
+  assert.deepEqual(deleted.data.usuarios, []);
+  assert.deepEqual(deleted.members, []);
+  assert.equal(store.getById(family.id), deleted);
+  assert.equal(store.getByCode('ABC234'), null);
+});

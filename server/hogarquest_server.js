@@ -49,11 +49,15 @@ if (fs.existsSync(dataFile)) {
         stored.families,
         Array.isArray(stored.pendingAccounts) ? stored.pendingAccounts : [],
       );
-      const legacy = familyStore.list().find((family) => family.isLegacy) ||
-        familyStore.list()[0];
+      const activeFamilies = familyStore.list().filter((family) => !family.deleted);
+      const legacy = activeFamilies.find((family) => family.isLegacy) ||
+        activeFamilies[0];
       if (legacy) {
         legacyFamilyId = legacy.id;
         db = legacy.data;
+      } else {
+        legacyFamilyId = null;
+        db = EMPTY;
       }
     } else {
       db = Object.assign({}, EMPTY, stored);
@@ -138,10 +142,11 @@ async function initMongo() {
         familyDocs.map(({ _id, ...family }) => family),
         pendingAccounts,
       );
-      const legacy = familyStore.list().find((family) => family.isLegacy) ||
-        familyStore.list()[0];
-      legacyFamilyId = legacy.id;
-      db = legacy.data;
+      const activeFamilies = familyStore.list().filter((family) => !family.deleted);
+      const legacy = activeFamilies.find((family) => family.isLegacy) ||
+        activeFamilies[0];
+      legacyFamilyId = legacy?.id || null;
+      db = legacy?.data || EMPTY;
       return;
     }
 
@@ -336,7 +341,14 @@ function resolverSesion(req, { permitirPendiente = false } = {}) {
   const session = match && verifySessionToken(match[1], SESSION_SECRET);
   if (!session) return { error: 'unauthorized', status: 401 };
   const family = familyStore.getById(session.familyId);
+  if (family?.deleted) {
+    return { error: 'account_deleted', status: 410, accountDeleted: true };
+  }
+  if (!family) return { error: 'unauthorized', status: 401 };
   const member = family && familyStore.getMember(session.familyId, session.userId);
+  if (member?.status === 'deleted') {
+    return { error: 'account_deleted', status: 410, accountDeleted: true };
+  }
   if (
     !family ||
     !member ||
@@ -348,6 +360,9 @@ function resolverSesion(req, { permitirPendiente = false } = {}) {
   if (member.status === 'pending') {
     if (!permitirPendiente) return { error: 'pending_approval', status: 403 };
   } else if (member.status !== 'approved') {
+    if (member.status === 'deleted') {
+      return { error: 'account_deleted', status: 410, accountDeleted: true };
+    }
     return { error: 'inactive_member', status: 403 };
   }
   const user = family.data.usuarios.find((entry) => entry.id === member.userId);
@@ -723,7 +738,7 @@ function mergeIncoming(inc, base = db) {
     const byK = box === 'meta';
     out[box] = out[box].filter((r) => {
       const d = del.get(box + '|' + idKey(r, byK));
-      return !(d && ts(d) > ts(r));
+      return !(d && (d.permanent === true || ts(d) > ts(r)));
     });
   }
   return out;
@@ -806,6 +821,8 @@ function mergeFamilyData(family, incoming, actor) {
     }
 
     if (actor.role !== 'admin') continue;
+    const deletedMember = familyStore.getMember(family.id, candidate.id);
+    if (deletedMember?.status === 'deleted') continue;
     const requestedRole = candidate.rol === 'admin' ? 'admin' : 'integrante';
     const member = familyStore.addMember({
       familyId: family.id,
@@ -838,11 +855,141 @@ function mergeFamilyData(family, incoming, actor) {
 
 const clients = new Set();
 const eventTickets = new Map();
+const accountDeletions = new Set();
 function broadcast(familyId) {
   const msg = 'data: change\n\n';
   for (const client of clients) {
     if (client.familyId !== familyId) continue;
     try { client.res.write(msg); } catch (_) {}
+  }
+}
+
+function photoNamesInData(data, excludedUserIds = new Set()) {
+  const names = new Set();
+  const add = (value) => {
+    if (typeof value !== 'string' || !value) return;
+    let pathname;
+    try {
+      pathname = new URL(value, 'http://hogarquest.local').pathname;
+    } catch (_) {
+      return;
+    }
+    if (!pathname.startsWith('/fotos/')) return;
+    const name = path.basename(pathname);
+    if (name && name !== '.' && name !== path.sep) names.add(name);
+  };
+  for (const user of data.usuarios || []) {
+    if (!excludedUserIds.has(Number(user.id))) add(user.foto);
+  }
+  for (const reward of data.recompensas || []) add(reward.foto);
+  return names;
+}
+
+async function deleteStoredPhoto(name) {
+  if (mongoReady && mongo) {
+    const imageBucket = getBucket();
+    if (!imageBucket) throw new Error('El almacenamiento de fotos no está disponible.');
+    const query = /^[0-9a-f]{24}$/i.test(name)
+      ? { $or: [{ _id: MongoMod.ObjectId.createFromHexString(name) }, { filename: name }] }
+      : { filename: name };
+    const files = await imageBucket.find(query).toArray();
+    for (const file of files) await imageBucket.delete(file._id);
+    return;
+  }
+  const filePath = path.join(fotosDir, name);
+  try {
+    await fs.promises.unlink(filePath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+
+async function deleteFirebaseIdentities(members) {
+  const uids = Array.from(new Set(members.flatMap((member) => [
+    ...(member.uids || []),
+    ...(member.uid ? [member.uid] : []),
+  ]))).filter(
+    (uid) =>
+      typeof uid === 'string' &&
+      uid &&
+      !/^hq_[a-f0-9]{40}$/i.test(uid),
+  );
+  if (uids.length === 0) return;
+  if (!admin) await initFirebase();
+  if (!admin) {
+    const error = new Error('Firebase Admin no está disponible para eliminar las cuentas.');
+    error.code = 'firebase_admin_unavailable';
+    throw error;
+  }
+  for (const uid of uids) {
+    try {
+      await admin.auth().deleteUser(uid);
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') throw error;
+    }
+  }
+}
+
+async function deleteMemberSidecars(familyId, userIds, wholeFamily = false) {
+  if (mongoReady && mongo) {
+    const filter = wholeFamily
+      ? { familyId }
+      : { familyId, userId: { $in: userIds } };
+    await Promise.all([
+      mongo.db().collection('deviceTokens').deleteMany(filter),
+      mongo.db().collection('reminders').deleteMany(filter),
+    ]);
+    return;
+  }
+  if (wholeFamily) {
+    const prefix = `${familyId}:`;
+    for (const key of _memTokens.keys()) {
+      if (key.startsWith(prefix)) _memTokens.delete(key);
+    }
+    for (const key of _recordatorios.keys()) {
+      if (key.startsWith(prefix)) _recordatorios.delete(key);
+    }
+    return;
+  }
+  for (const userId of userIds) {
+    _memTokens.delete(claveMiembro(familyId, userId));
+    _recordatorios.delete(claveMiembro(familyId, userId));
+  }
+}
+
+async function deleteLegacyDatabaseSnapshot() {
+  if (mongoReady && mongo) {
+    await mongo.db().collection('db').deleteOne({ _id: 'hogarquest' });
+  }
+  try {
+    await fs.promises.unlink(`${dataFile}.pre-family-migration.bak`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+
+function closeMemberStreams(familyId, userIds) {
+  const targets = new Set(userIds.map(Number));
+  for (const [ticket, entry] of eventTickets) {
+    if (entry.familyId === familyId && targets.has(Number(entry.userId))) {
+      eventTickets.delete(ticket);
+    }
+  }
+  for (const client of clients) {
+    if (client.familyId !== familyId || !targets.has(Number(client.userId))) continue;
+    clients.delete(client);
+    try { client.res.end(); } catch (_) {}
+  }
+}
+
+function closeFamilyStreams(familyId) {
+  for (const [ticket, entry] of eventTickets) {
+    if (entry.familyId === familyId) eventTickets.delete(ticket);
+  }
+  for (const client of clients) {
+    if (client.familyId !== familyId) continue;
+    clients.delete(client);
+    try { client.res.end(); } catch (_) {}
   }
 }
 
@@ -879,6 +1026,7 @@ const server = http.createServer((req, res) => {
     const ticket = crypto.randomBytes(24).toString('base64url');
     eventTickets.set(ticket, {
       familyId: auth.family.id,
+      userId: auth.member.userId,
       expiresAt: now + 60_000,
     });
     responderJson(res, 200, { ok: true, ticket });
@@ -887,9 +1035,11 @@ const server = http.createServer((req, res) => {
 
   if (url === '/api/events') {
     let familyId;
+    let userId;
     const auth = resolverSesion(req);
     if (!auth.error) {
       familyId = auth.family.id;
+      userId = auth.member.userId;
     } else {
       const requestUrl = new URL(req.url, 'http://localhost');
       const ticket = requestUrl.searchParams.get('ticket');
@@ -901,6 +1051,7 @@ const server = http.createServer((req, res) => {
       }
       eventTickets.delete(ticket);
       familyId = entry.familyId;
+      userId = entry.userId;
     }
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -909,7 +1060,7 @@ const server = http.createServer((req, res) => {
       'Access-Control-Allow-Origin': '*',
     });
     res.write('retry: 2000\n\n');
-    const client = { res, familyId };
+    const client = { res, familyId, userId };
     clients.add(client);
     req.on('close', () => clients.delete(client));
     return;
@@ -1476,9 +1627,145 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (url === '/api/account/delete' && req.method === 'POST') {
+    const auth = resolverSesion(req);
+    if (auth.error) {
+      responderJson(res, auth.status, { ok: false, error: auth.error });
+      return;
+    }
+    (async () => {
+      const familyId = auth.family.id;
+      const userId = auth.member.userId;
+      const deletionKey = familyId;
+      if (accountDeletions.has(deletionKey)) {
+        responderJson(res, 409, {
+          ok: false,
+          error: 'Ya hay una solicitud de eliminación en curso.',
+        });
+        return;
+      }
+      accountDeletions.add(deletionKey);
+      const originalFamily = JSON.parse(JSON.stringify(auth.family));
+      const wasLegacyFamily = familyId === legacyFamilyId;
+      const esAdmin = auth.member.role === 'admin';
+      const userIds = esAdmin
+        ? auth.family.members.map((member) => Number(member.userId))
+        : [Number(userId)];
+      const targetMembers = esAdmin
+        ? auth.family.members
+        : [auth.member];
+      try {
+        const body = await leerJson(req);
+        if (body.confirm !== true) {
+          responderJson(res, 400, {
+            ok: false,
+            error: 'Confirma explícitamente que deseas eliminar la cuenta.',
+          });
+          return;
+        }
+        if (MONGODB_URI && !mongoReady) {
+          responderJson(res, 503, {
+            ok: false,
+            error: 'El almacenamiento en la nube no está disponible. Inténtalo más tarde.',
+          });
+          return;
+        }
+
+        const removedPhotos = esAdmin
+          ? photoNamesInData(auth.family.data)
+          : photoNamesInData({
+              usuarios: [auth.user],
+              recompensas: [],
+            });
+        const remainingPhotos = new Set();
+        for (const family of familyStore.list()) {
+          if (family.id !== familyId) {
+            for (const name of photoNamesInData(family.data)) {
+              remainingPhotos.add(name);
+            }
+          } else if (!esAdmin) {
+            for (const name of photoNamesInData(
+              family.data,
+              new Set([Number(userId)]),
+            )) {
+              remainingPhotos.add(name);
+            }
+          }
+        }
+
+        await deleteFirebaseIdentities(targetMembers);
+        await deleteMemberSidecars(familyId, userIds, esAdmin);
+        for (const member of targetMembers) {
+          for (const uid of [...(member.uids || []), member.uid].filter(Boolean)) {
+            familyStore.removePendingAccount(uid);
+          }
+        }
+        for (const name of removedPhotos) {
+          if (!remainingPhotos.has(name)) await deleteStoredPhoto(name);
+        }
+
+        if (esAdmin) {
+          familyStore.deleteFamily(familyId);
+          if (auth.family.id === legacyFamilyId) {
+            legacyFamilyId = null;
+            db = EMPTY;
+          }
+          await saveFamilyStore();
+          await deleteLegacyDatabaseSnapshot();
+          closeFamilyStreams(familyId);
+        } else {
+          familyStore.deleteMember({ familyId, userId });
+          if (familyId === legacyFamilyId) db = auth.family.data;
+          await saveFamilyStore();
+          await deleteLegacyDatabaseSnapshot();
+          broadcast(familyId);
+          closeMemberStreams(familyId, [userId]);
+        }
+        responderJson(res, 200, {
+          ok: true,
+          scope: esAdmin ? 'family' : 'self',
+        });
+      } catch (error) {
+        familyStore.families.set(familyId, originalFamily);
+        if (wasLegacyFamily) {
+          legacyFamilyId = familyId;
+          db = originalFamily.data;
+        }
+        try {
+          await saveFamilyStore();
+        } catch (restoreError) {
+          console.error('[account deletion] restore failed:', restoreError.message);
+        }
+        console.error('[account deletion] failed:', error.message);
+        const status =
+          error.code === 'firebase_admin_unavailable' ||
+          (MONGODB_URI && !mongoReady)
+            ? 503
+            : error instanceof SyntaxError || error instanceof RangeError
+              ? 400
+              : 500;
+        responderJson(res, status, {
+          ok: false,
+          error: status === 503
+            ? 'No se pudo completar el borrado porque un servicio necesario no está disponible.'
+            : status === 400
+              ? 'La solicitud de eliminación no es válida.'
+              : 'No se pudo completar el borrado. Inténtalo de nuevo.',
+        });
+      } finally {
+        accountDeletions.delete(deletionKey);
+      }
+    })();
+    return;
+  }
+
   if (url === '/api/db' && req.method === 'GET') {
     const auth = resolverSesion(req);
     if (auth.error) {
+      if (auth.accountDeleted) {
+        responderJson(res, 200, { accountDeleted: true });
+        return;
+      }
       responderJson(res, auth.status, { ok: false, error: auth.error });
       return;
     }

@@ -27,6 +27,7 @@ import '../models/tarea_catalogo.dart';
 import '../models/task.dart';
 import '../models/user.dart';
 import '../services/gamification_service.dart';
+import '../services/google_auth_service.dart';
 import '../services/notification_service.dart';
 
 class AppProvider extends ChangeNotifier {
@@ -191,6 +192,13 @@ class AppProvider extends ChangeNotifier {
         if (id != null) {
           final u = await _db.getUserById(id);
           if (u != null) _usuarioActual = u;
+          if (u == null && await AuthSession.readToken() == null) {
+            await LocalSyncService.instance.stop();
+            await _finalizarCuentaEliminada(
+              id,
+              esAdmin: _usuarioActual?.esAdmin ?? false,
+            );
+          }
         }
         await aplicarCastigosVencidos();
         await finalizarRetosVencidos();
@@ -334,6 +342,7 @@ class AppProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_claveSesion, user.id!);
     notifyListeners();
+    unawaited(LocalSyncService.instance.start(_db));
     unawaited(_posLogin(user.id!));
   }
 
@@ -683,6 +692,90 @@ class AppProvider extends ChangeNotifier {
     await prefs.remove(_claveSesion);
     await _db.clearAuthSession();
     notifyListeners();
+  }
+
+  Future<void> eliminarCuenta() async {
+    final user = _usuarioActual;
+    final userId = user?.id;
+    if (user == null || userId == null) {
+      throw StateError('No hay una cuenta activa para eliminar.');
+    }
+
+    await LocalSyncService.instance.stop();
+    var deletionConfirmed = false;
+    try {
+      final response = await _db.eliminarCuenta(
+        userId: userId,
+        esAdmin: user.esAdmin,
+      );
+      if (response?['ok'] != true) {
+        final message = response?['error'];
+        throw StateError(
+          message is String && message.isNotEmpty
+              ? message
+              : 'No se pudo eliminar la cuenta.',
+        );
+      }
+      deletionConfirmed = true;
+      await _finalizarCuentaEliminada(userId, esAdmin: user.esAdmin);
+    } catch (error) {
+      final sessionCleared = await AuthSession.readToken() == null;
+      if ((deletionConfirmed || sessionCleared) && _usuarioActual != null) {
+        await _finalizarCuentaEliminada(userId, esAdmin: user.esAdmin);
+      } else if (!deletionConfirmed && !sessionCleared) {
+        await LocalSyncService.instance.start(_db);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _finalizarCuentaEliminada(
+    int userId, {
+    required bool esAdmin,
+  }) async {
+    try {
+      await _cleanupLogout();
+      try {
+        await GoogleAuthService.signOut();
+      } catch (error) {
+        debugPrint('No se pudo cerrar la sesión de Firebase: $error');
+      }
+      await _eliminarPreferenciasUsuario(userId, esAdmin: esAdmin);
+    } finally {
+      try {
+        await _limpiarSesion();
+      } finally {
+        _usuarioActual = null;
+        _usuarios = [];
+        _error = null;
+        _adminDesbloqueado = false;
+        _ninoDesbloqueado = false;
+        _aprobacionPendiente = false;
+        _approvalPoll?.cancel();
+        _approvalPoll = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _eliminarPreferenciasUsuario(
+    int userId, {
+    required bool esAdmin,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = [
+      'hq_recordatorio_hora_$userId',
+      'hq_recordatorio_minutos_$userId',
+      'hq_biometria_$userId',
+      'hq_admin_bono_$userId',
+      'hq_robo_vista_$userId',
+      'hq_reto_robos_vista_$userId',
+    ];
+    if (esAdmin) keys.add('hq_biometria');
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+    BiometriaService.activa.value = false;
   }
 
   Future<void> eliminarUsuario(int id) async {
