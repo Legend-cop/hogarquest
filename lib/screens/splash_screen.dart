@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_theme.dart';
-import '../widgets/playful_motion.dart';
 import '../widgets/hq_logo.dart';
 
-/// Splash con animación de entrada (logo que "bota" + fade del texto).
+/// Splash con una entrada animada del icono y el texto de marca.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -38,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.azul,
+      backgroundColor: AppColors.fondo,
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -46,7 +46,7 @@ class _SplashScreenState extends State<SplashScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.azul, AppColors.verde],
+            colors: [AppColors.fondo, AppColors.verdeFondo],
           ),
         ),
         child: SafeArea(
@@ -56,73 +56,63 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      const Positioned(
-                        left: -34,
-                        top: 4,
-                        child: Twinkle(color: AppColors.amarillo, size: 24),
+                  ScaleTransition(
+                    scale: _escala,
+                    child: RotationTransition(
+                      turns: Tween<double>(begin: -0.035, end: 0).animate(
+                        CurvedAnimation(
+                          parent: _ctrl,
+                          curve: Curves.elasticOut,
+                        ),
                       ),
-                      const Positioned(
-                        right: -40,
-                        bottom: 8,
-                        child: Twinkle(
+                      child: Container(
+                        width: 128,
+                        height: 128,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
                           color: Colors.white,
-                          size: 18,
-                          delayMs: 380,
-                        ),
-                      ),
-                      ScaleTransition(
-                        scale: _escala,
-                        child: RotationTransition(
-                          turns: Tween<double>(begin: -0.035, end: 0).animate(
-                            CurvedAnimation(
-                              parent: _ctrl,
-                              curve: Curves.elasticOut,
-                            ),
+                          border: Border.all(
+                            color: AppColors.verde.withValues(alpha: 0.18),
+                            width: 1.5,
                           ),
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.verdeProfundo.withValues(
+                                alpha: 0.1,
+                              ),
+                              blurRadius: 22,
+                              offset: const Offset(0, 8),
                             ),
-                            padding: const EdgeInsets.all(12),
-                            child: const HqLogo(size: 96),
-                          ),
+                          ],
                         ),
+                        padding: const EdgeInsets.all(14),
+                        child: const HqLogo(size: 100),
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 20),
                   FadeTransition(
                     opacity: _aparece,
-                    child: const Text(
+                    child: Text(
                       'HogarQuest',
-                      style: TextStyle(
-                        color: Colors.white,
+                      style: GoogleFonts.outfit(
+                        color: AppColors.verdeProfundo,
                         fontSize: 40,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   FadeTransition(
                     opacity: _aparece,
-                    child: const Text(
+                    child: Text(
                       'Tareas del hogar con recompensas',
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                      style: GoogleFonts.figtree(
+                        color: AppColors.grisMedio,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -130,12 +120,14 @@ class _SplashScreenState extends State<SplashScreen>
                     opacity: _aparece,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(99),
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 58,
                         child: LinearProgressIndicator(
                           minHeight: 7,
-                          color: Colors.white,
-                          backgroundColor: Colors.white24,
+                          color: AppColors.verde,
+                          backgroundColor: AppColors.verde.withValues(
+                            alpha: 0.16,
+                          ),
                         ),
                       ),
                     ),
