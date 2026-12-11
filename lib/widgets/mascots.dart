@@ -11,8 +11,8 @@ import '../theme/app_theme.dart';
 /// reaccionan al tocarlas con salto, chispas y frases, y el niño puede
 /// elegir la suya desde su perfil. Las 16 primeras son las clásicas; las
 /// siguientes 5 (aurón, fénix, dori, cósmo y rex) son las EXCLUSIVAS de los
-/// integrantes: se desbloquean con requisitos difíciles. Las 4 últimas
-/// (búho-mago, rey, robot guardián y dino dorado) son SOLO del admin.
+/// integrantes: se desbloquean con requisitos difíciles. Las 7 últimas son
+/// SOLO del admin.
 enum MascotType {
   escobin,
   gotita,
@@ -35,11 +35,14 @@ enum MascotType {
   dori,
   cosmo,
   rex,
-  // Exclusivas del administrador: no las puede elegir ningún integrante.
+  // `buhomago` conserva el identificador guardado; ahora representa a Cobijín.
   buhomago,
   rey,
   robotguardian,
   dinodoro,
+  mapacheExplorador,
+  castorConstructor,
+  conejoJardinero,
 }
 
 /// Frases sociales compartidas: la mascota conversa más allá de su temática.
@@ -77,10 +80,13 @@ extension MascotTypeX on MascotType {
     MascotType.dori => 'Dori',
     MascotType.cosmo => 'Cosmo',
     MascotType.rex => 'Rex',
-    MascotType.buhomago => 'Merlín',
+    MascotType.buhomago => 'Cobijín',
     MascotType.rey => 'Rey Hogar',
     MascotType.robotguardian => 'Centinela',
     MascotType.dinodoro => 'Áureo',
+    MascotType.mapacheExplorador => 'Mapache explorador',
+    MascotType.castorConstructor => 'Castor constructor',
+    MascotType.conejoJardinero => 'Conejo jardinero',
   };
 
   /// Color representativo de cada mascota. Sincronizado con el color con el
@@ -107,10 +113,13 @@ extension MascotTypeX on MascotType {
     MascotType.dori => const Color(0xFF38BDF8),
     MascotType.cosmo => const Color(0xFF94A3B8),
     MascotType.rex => const Color(0xFF22C55E),
-    MascotType.buhomago => const Color(0xFF8B5CF6),
+    MascotType.buhomago => const Color(0xFF263238),
     MascotType.rey => const Color(0xFFF59E0B),
     MascotType.robotguardian => const Color(0xFF06B6D4),
     MascotType.dinodoro => const Color(0xFFFACC15),
+    MascotType.mapacheExplorador => const Color(0xFF0F9D8A),
+    MascotType.castorConstructor => const Color(0xFFB45309),
+    MascotType.conejoJardinero => const Color(0xFF4D9B58),
   };
 
   /// Frases cortas al interactuar. Se rotan (y se intercalan con las
@@ -285,12 +294,12 @@ extension MascotTypeX on MascotType {
       '¡Rey del jurásico! 👑',
     ],
     MascotType.buhomago => [
-      '¡La sabios guía el hogar! 🦉',
-      '¡Un hechizo de orden! ✨',
-      '¡Con sabiduría y calma! 🧙',
-      '¡El saber es poder! 📚',
-      '¡Mi sabiduría es tuya! 🔮',
-      '¡Todo lo veo! 👀',
+      '¡Despegamos hacia una nueva aventura! 🪁',
+      '¡Aterrizaje suave, equipo! 🏠',
+      '¡El hogar también es nuestro destino! 🧭',
+      '¡Volemos juntos con cuidado! ☁️',
+      '¡Cada viaje empieza en casa! 🏡',
+      '¡Cobijín está listo para ayudar! 🧵',
     ],
     MascotType.rey => [
       '¡Por el reino del hogar! 👑',
@@ -316,6 +325,30 @@ extension MascotTypeX on MascotType {
       '¡El rey prehistórico! 🌟',
       '¡Poder dorado total! 💛',
     ],
+    MascotType.mapacheExplorador => [
+      '¡Exploramos cada rincón! 🧭',
+      '¡Mochila lista, equipo listo! 🎒',
+      '¡Una tarea nueva por descubrir! 🔎',
+      '¡Buen camino, exploradores! 🥾',
+      '¡Juntos llegamos más lejos! 🌿',
+      '¡La aventura empieza en casa! 🏠',
+    ],
+    MascotType.castorConstructor => [
+      '¡Construyamos un hogar genial! 🪚',
+      '¡Manos a la obra! 🧰',
+      '¡Un arreglo a la vez! 🔧',
+      '¡Trabajo en equipo, trabajo bien hecho! 🏠',
+      '¡Qué bien quedó! 🪵',
+      '¡Casita fuerte y familia feliz! 🛠️',
+    ],
+    MascotType.conejoJardinero => [
+      '¡Reguemos la alegría! 🌱',
+      '¡Cada tarea ayuda a crecer! 🌿',
+      '¡Un poquito de cuidado cada día! 💧',
+      '¡Flores y sonrisas para todos! 🌼',
+      '¡Manos verdes, corazón contento! 🪴',
+      '¡Cultivemos buenos hábitos! 🌷',
+    ],
   };
 
   /// Primera frase (la que se muestra por defecto).
@@ -329,9 +362,12 @@ const Set<MascotType> mascotasSoloAdmin = {
   MascotType.rey,
   MascotType.robotguardian,
   MascotType.dinodoro,
+  MascotType.mapacheExplorador,
+  MascotType.castorConstructor,
+  MascotType.conejoJardinero,
 };
 
-/// Mascota del usuario. El admin siempre tiene una de las suyas (Merlín por
+/// Mascota del usuario. El admin siempre tiene una de las suyas (Cobijín por
 /// defecto); los integrantes jamás caen en una mascota de admin.
 MascotType mascotaDeUser(User u) {
   for (final m in MascotType.values) {
@@ -1214,13 +1250,19 @@ class _MascotPainter extends CustomPainter {
       case MascotType.rex:
         _pintarRex(canvas, s);
       case MascotType.buhomago:
-        _pintarBuhomago(canvas, s);
+        _pintarCobijaVoladora(canvas, s);
       case MascotType.rey:
         _pintarRey(canvas, s);
       case MascotType.robotguardian:
         _pintarRobotGuardian(canvas, s);
       case MascotType.dinodoro:
         _pintarDinoDoro(canvas, s);
+      case MascotType.mapacheExplorador:
+        _pintarMapacheExplorador(canvas, s);
+      case MascotType.castorConstructor:
+        _pintarCastorConstructor(canvas, s);
+      case MascotType.conejoJardinero:
+        _pintarConejoJardinero(canvas, s);
     }
   }
 
@@ -2138,91 +2180,407 @@ class _MascotPainter extends CustomPainter {
     _cara(canvas, s, Offset(104 * s, 132 * s), 0.92);
   }
 
-  /// Merlín: búho sabio con túnica, gorro de mago estrellado y penachos.
-  void _pintarBuhomago(Canvas canvas, double s) {
+  void _pintarCobijaVoladora(Canvas canvas, double s) {
     final stroke = _trazo();
-    // Alas a los costados.
-    for (final dx in const [-66.0, 66.0]) {
-      final ala = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset((110 + dx) * s, 152 * s),
-          width: 40 * s,
-          height: 74 * s,
-        ),
-        Radius.circular(20 * s),
+    final cobija = Path()
+      ..moveTo(42 * s, 91 * s)
+      ..cubicTo(80 * s, 76 * s, 142 * s, 78 * s, 177 * s, 94 * s)
+      ..lineTo(188 * s, 148 * s)
+      ..cubicTo(143 * s, 138 * s, 78 * s, 143 * s, 32 * s, 159 * s)
+      ..close();
+    canvas.drawPath(cobija, _relleno(const Color(0xFF202A2E)));
+    canvas.drawPath(cobija, stroke);
+
+    final borde = _trazoCon(const Color(0xFFE5B85C), 4);
+    final dobladillo = Path()
+      ..moveTo(48 * s, 98 * s)
+      ..cubicTo(84 * s, 87 * s, 140 * s, 88 * s, 171 * s, 100 * s)
+      ..moveTo(39 * s, 149 * s)
+      ..cubicTo(82 * s, 136 * s, 143 * s, 133 * s, 181 * s, 144 * s);
+    canvas.drawPath(dobladillo, borde);
+
+    final parche = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 122 * s),
+        width: 76 * s,
+        height: 44 * s,
+      ),
+      Radius.circular(20 * s),
+    );
+    canvas.drawRRect(parche, _relleno(const Color(0xFFDCEBE3)));
+    canvas.drawRRect(parche, _trazoCon(const Color(0xFF10191C), 3));
+    _cara(canvas, s, Offset(110 * s, 123 * s), 0.64);
+
+    final flecos = _trazoCon(const Color(0xFFE5B85C), 5);
+    for (final x in const [48.0, 67, 86, 105, 124, 143, 162, 179]) {
+      canvas.drawLine(
+        Offset(x * s, 151 * s),
+        Offset((x - 3) * s, 161 * s),
+        flecos,
       );
-      canvas.drawRRect(ala, _relleno(const Color(0xFF7C3AED)));
-      canvas.drawRRect(ala, stroke);
     }
-    // Penachos (orejas del búho).
-    for (final dx in const [-46.0, 46.0]) {
-      final penacho = Path()
-        ..moveTo((110 + dx) * s, 100 * s)
-        ..lineTo((110 + dx + (dx < 0 ? -12 : 12)) * s, 66 * s)
-        ..lineTo((110 + dx + (dx < 0 ? 8 : -8)) * s, 104 * s)
-        ..close();
-      canvas.drawPath(penacho, _relleno(const Color(0xFF8B5CF6)));
-      canvas.drawPath(penacho, stroke);
+  }
+
+  void _pintarMapacheExplorador(Canvas canvas, double s) {
+    final stroke = _trazo();
+
+    final cola = Path()
+      ..moveTo(143 * s, 157 * s)
+      ..cubicTo(187 * s, 145 * s, 207 * s, 175 * s, 187 * s, 199 * s)
+      ..cubicTo(167 * s, 220 * s, 142 * s, 203 * s, 127 * s, 184 * s)
+      ..close();
+    canvas.drawPath(cola, _relleno(const Color(0xFF69747A)));
+    canvas.drawPath(cola, stroke);
+    final rayasCola = _trazoCon(const Color(0xFFD9E0E2), 6);
+    for (final x in const [158.0, 174, 190]) {
+      canvas.drawLine(
+        Offset(x * s, 169 * s),
+        Offset((x + 3) * s, 185 * s),
+        rayasCola,
+      );
     }
-    // Cuerpo.
+
+    for (final x in const [72.0, 148]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x * s, 78 * s),
+          width: 38 * s,
+          height: 42 * s,
+        ),
+        _relleno(const Color(0xFF737F85)),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x * s, 80 * s),
+          width: 18 * s,
+          height: 25 * s,
+        ),
+        _relleno(const Color(0xFFF2B8A0)),
+      );
+    }
+
+    final mochila = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(54 * s, 151 * s),
+        width: 38 * s,
+        height: 70 * s,
+      ),
+      Radius.circular(15 * s),
+    );
+    canvas.drawRRect(mochila, _relleno(const Color(0xFF0F9D8A)));
+    canvas.drawRRect(mochila, stroke);
+
     final cuerpo = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(110 * s, 142 * s),
-        width: 116 * s,
-        height: 120 * s,
+        center: Offset(108 * s, 151 * s),
+        width: 120 * s,
+        height: 126 * s,
       ),
-      Radius.circular(56 * s),
+      Radius.circular(54 * s),
     );
-    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF8B5CF6)));
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF9AA6AB)));
     canvas.drawRRect(cuerpo, stroke);
-    // Panza.
+
+    final cara = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 119 * s),
+        width: 98 * s,
+        height: 82 * s,
+      ),
+      Radius.circular(38 * s),
+    );
+    canvas.drawRRect(cara, _relleno(const Color(0xFFF1EEE8)));
+
+    final antifaz = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 108 * s),
+        width: 94 * s,
+        height: 35 * s,
+      ),
+      Radius.circular(15 * s),
+    );
+    canvas.drawRRect(antifaz, _relleno(const Color(0xFF424B50)));
+    for (final x in const [92.0, 128]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x * s, 108 * s),
+          width: 20 * s,
+          height: 24 * s,
+        ),
+        _relleno(const Color(0xFFFFFFFF)),
+      );
+    }
+    _ojos(canvas, s, Offset(110 * s, 116 * s), 0.8);
+
+    final hocico = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 145 * s),
+        width: 54 * s,
+        height: 32 * s,
+      ),
+      Radius.circular(16 * s),
+    );
+    canvas.drawRRect(hocico, _relleno(const Color(0xFFFFFFFF)));
+    canvas.drawCircle(
+      Offset(110 * s, 137 * s),
+      6 * s,
+      _relleno(const Color(0xFF263238)),
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset(110 * s, 144 * s),
+        width: 22 * s,
+        height: 16 * s,
+      ),
+      0.2,
+      math.pi - 0.4,
+      false,
+      _trazoCon(const Color(0xFF263238), 3),
+    );
+
+    final gorra = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 75 * s),
+        width: 100 * s,
+        height: 27 * s,
+      ),
+      Radius.circular(13 * s),
+    );
+    canvas.drawRRect(gorra, _relleno(const Color(0xFF187C70)));
+    canvas.drawRRect(gorra, stroke);
+    final visera = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 88 * s),
+        width: 118 * s,
+        height: 12 * s,
+      ),
+      Radius.circular(6 * s),
+    );
+    canvas.drawRRect(visera, _relleno(const Color(0xFF0F9D8A)));
+    canvas.drawRRect(visera, stroke);
+  }
+
+  void _pintarCastorConstructor(Canvas canvas, double s) {
+    final stroke = _trazo();
+
+    final cola = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(162 * s, 169 * s),
+        width: 66 * s,
+        height: 42 * s,
+      ),
+      Radius.circular(20 * s),
+    );
+    canvas.drawRRect(cola, _relleno(const Color(0xFF754B32)));
+    canvas.drawRRect(cola, stroke);
+    final marcasCola = _trazoCon(const Color(0xFF9A7154), 3);
+    for (final x in const [145.0, 158, 171, 184]) {
+      canvas.drawLine(
+        Offset(x * s, 155 * s),
+        Offset((x + 8) * s, 183 * s),
+        marcasCola,
+      );
+    }
+
+    for (final x in const [73.0, 147]) {
+      canvas.drawCircle(
+        Offset(x * s, 83 * s),
+        19 * s,
+        _relleno(const Color(0xFF9B6544)),
+      );
+      canvas.drawCircle(
+        Offset(x * s, 84 * s),
+        9 * s,
+        _relleno(const Color(0xFFD99B72)),
+      );
+    }
+
+    final cuerpo = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 150 * s),
+        width: 120 * s,
+        height: 124 * s,
+      ),
+      Radius.circular(54 * s),
+    );
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFF9B6544)));
+    canvas.drawRRect(cuerpo, stroke);
+
     final panza = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(110 * s, 166 * s),
-        width: 72 * s,
-        height: 58 * s,
+        center: Offset(110 * s, 163 * s),
+        width: 76 * s,
+        height: 74 * s,
       ),
-      Radius.circular(29 * s),
+      Radius.circular(34 * s),
     );
-    canvas.drawRRect(panza, _relleno(const Color(0xFFC4B5FD)));
-    // Gorro de mago (cono).
-    final gorro = Path()
-      ..moveTo(62 * s, 88 * s)
-      ..lineTo(158 * s, 88 * s)
-      ..lineTo(110 * s, 20 * s)
-      ..close();
-    canvas.drawPath(gorro, _relleno(const Color(0xFF6D28D9)));
-    canvas.drawPath(gorro, stroke);
-    // Ala doblada del gorro.
-    final punta = Path()
-      ..moveTo(110 * s, 20 * s)
-      ..quadraticBezierTo(150 * s, 26 * s, 156 * s, 54 * s)
-      ..quadraticBezierTo(132 * s, 44 * s, 118 * s, 50 * s)
-      ..close();
-    canvas.drawPath(punta, _relleno(const Color(0xFF6D28D9)));
-    canvas.drawPath(punta, stroke);
-    // Borde del gorro.
-    final brim = RRect.fromRectAndRadius(
+    canvas.drawRRect(panza, _relleno(const Color(0xFFE9C7A5)));
+
+    final cara = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(110 * s, 90 * s),
-        width: 116 * s,
-        height: 20 * s,
+        center: Offset(110 * s, 116 * s),
+        width: 96 * s,
+        height: 72 * s,
       ),
-      Radius.circular(10 * s),
+      Radius.circular(35 * s),
     );
-    canvas.drawRRect(brim, _relleno(const Color(0xFF5B21B6)));
-    canvas.drawRRect(brim, stroke);
-    // Destello mágico en el gorro.
-    final est = Path()
-      ..moveTo(96 * s, 58 * s)
-      ..quadraticBezierTo(100 * s, 68 * s, 110 * s, 72 * s)
-      ..quadraticBezierTo(100 * s, 76 * s, 96 * s, 86 * s)
-      ..quadraticBezierTo(92 * s, 76 * s, 82 * s, 72 * s)
-      ..quadraticBezierTo(92 * s, 68 * s, 96 * s, 58 * s)
+    canvas.drawRRect(cara, _relleno(const Color(0xFFD8A47E)));
+    _ojos(canvas, s, Offset(110 * s, 116 * s), 0.82);
+
+    final hocico = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 143 * s),
+        width: 56 * s,
+        height: 31 * s,
+      ),
+      Radius.circular(15 * s),
+    );
+    canvas.drawRRect(hocico, _relleno(const Color(0xFFF2D7BE)));
+    canvas.drawCircle(
+      Offset(110 * s, 135 * s),
+      6 * s,
+      _relleno(const Color(0xFF263238)),
+    );
+    for (final x in const [103.0, 117]) {
+      final diente = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(x * s, 153 * s),
+          width: 12 * s,
+          height: 13 * s,
+        ),
+        Radius.circular(3 * s),
+      );
+      canvas.drawRRect(diente, _relleno(const Color(0xFFFFFFFF)));
+      canvas.drawRRect(diente, _trazoCon(const Color(0xFF263238), 2));
+    }
+
+    final peto = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 181 * s),
+        width: 76 * s,
+        height: 38 * s,
+      ),
+      Radius.circular(12 * s),
+    );
+    canvas.drawRRect(peto, _relleno(const Color(0xFF168A82)));
+    canvas.drawRRect(peto, stroke);
+
+    final casco = Path()
+      ..moveTo(54 * s, 88 * s)
+      ..cubicTo(56 * s, 46 * s, 78 * s, 35 * s, 110 * s, 35 * s)
+      ..cubicTo(142 * s, 35 * s, 164 * s, 46 * s, 166 * s, 88 * s)
       ..close();
-    canvas.drawPath(est, _relleno(const Color(0xFFFDE68A)));
-    canvas.drawPath(est, stroke);
-    _cara(canvas, s, Offset(110 * s, 136 * s), 1);
+    canvas.drawPath(casco, _relleno(const Color(0xFFF4C542)));
+    canvas.drawPath(casco, stroke);
+    final ala = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(110 * s, 87 * s),
+        width: 126 * s,
+        height: 17 * s,
+      ),
+      Radius.circular(8 * s),
+    );
+    canvas.drawRRect(ala, _relleno(const Color(0xFFE5AE2B)));
+    canvas.drawRRect(ala, stroke);
+  }
+
+  void _pintarConejoJardinero(Canvas canvas, double s) {
+    final stroke = _trazo();
+
+    final orejaIzquierda = Path()
+      ..moveTo(80 * s, 113 * s)
+      ..cubicTo(57 * s, 79 * s, 55 * s, 20 * s, 82 * s, 25 * s)
+      ..cubicTo(105 * s, 30 * s, 99 * s, 82 * s, 111 * s, 105 * s)
+      ..close();
+    canvas.drawPath(orejaIzquierda, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawPath(orejaIzquierda, stroke);
+    final interiorIzquierdo = Path()
+      ..moveTo(81 * s, 91 * s)
+      ..cubicTo(69 * s, 68 * s, 67 * s, 38 * s, 79 * s, 38 * s)
+      ..cubicTo(91 * s, 40 * s, 91 * s, 75 * s, 96 * s, 94 * s)
+      ..close();
+    canvas.drawPath(interiorIzquierdo, _relleno(const Color(0xFFF2B8A0)));
+
+    final orejaDerecha = Path()
+      ..moveTo(111 * s, 105 * s)
+      ..cubicTo(123 * s, 79 * s, 116 * s, 30 * s, 139 * s, 25 * s)
+      ..cubicTo(166 * s, 20 * s, 163 * s, 79 * s, 140 * s, 113 * s)
+      ..close();
+    canvas.drawPath(orejaDerecha, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawPath(orejaDerecha, stroke);
+    final interiorDerecho = Path()
+      ..moveTo(126 * s, 94 * s)
+      ..cubicTo(131 * s, 75 * s, 129 * s, 40 * s, 141 * s, 38 * s)
+      ..cubicTo(153 * s, 38 * s, 151 * s, 68 * s, 139 * s, 91 * s)
+      ..close();
+    canvas.drawPath(interiorDerecho, _relleno(const Color(0xFFF2B8A0)));
+
+    final cuerpo = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(108 * s, 153 * s),
+        width: 112 * s,
+        height: 116 * s,
+      ),
+      Radius.circular(52 * s),
+    );
+    canvas.drawRRect(cuerpo, _relleno(const Color(0xFFF3EEE6)));
+    canvas.drawRRect(cuerpo, stroke);
+    final panza = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(108 * s, 163 * s),
+        width: 70 * s,
+        height: 64 * s,
+      ),
+      Radius.circular(30 * s),
+    );
+    canvas.drawRRect(panza, _relleno(const Color(0xFFFFFBF4)));
+
+    final cara = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(108 * s, 120 * s),
+        width: 92 * s,
+        height: 76 * s,
+      ),
+      Radius.circular(37 * s),
+    );
+    canvas.drawRRect(cara, _relleno(const Color(0xFFF3EEE6)));
+    _cara(canvas, s, Offset(108 * s, 123 * s), 0.82);
+
+    final delantal = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(108 * s, 177 * s),
+        width: 72 * s,
+        height: 44 * s,
+      ),
+      Radius.circular(13 * s),
+    );
+    canvas.drawRRect(delantal, _relleno(const Color(0xFF4D9B58)));
+    canvas.drawRRect(delantal, stroke);
+    canvas.drawCircle(
+      Offset(108 * s, 174 * s),
+      5 * s,
+      _relleno(const Color(0xFFE5B85C)),
+    );
+
+    final regadera = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(163 * s, 159 * s),
+        width: 32 * s,
+        height: 28 * s,
+      ),
+      Radius.circular(7 * s),
+    );
+    canvas.drawRRect(regadera, _relleno(const Color(0xFF5AB5C4)));
+    canvas.drawRRect(regadera, stroke);
+    final asa = Path()
+      ..moveTo(151 * s, 153 * s)
+      ..cubicTo(144 * s, 136 * s, 178 * s, 136 * s, 175 * s, 153 * s);
+    canvas.drawPath(asa, _trazoCon(const Color(0xFF0F172A), 4));
+    final pico = Path()
+      ..moveTo(177 * s, 159 * s)
+      ..lineTo(193 * s, 150 * s)
+      ..lineTo(189 * s, 161 * s);
+    canvas.drawPath(pico, _trazoCon(const Color(0xFF0F172A), 5));
   }
 
   /// Rey Hogar: corona dorada con joyas, capa real y túnica.
